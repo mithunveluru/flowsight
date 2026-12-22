@@ -37,6 +37,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    # like the backend: without this a reboot brings the backend back with no database
+    restart: unless-stopped
 
   backend:
     build:
