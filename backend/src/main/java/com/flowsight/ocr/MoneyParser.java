@@ -106,7 +106,7 @@ public final class MoneyParser {
     }
 
     private static final java.util.Set<String> CURRENCY_WORDS = java.util.Set.of(
-        "RS", "INR", "SAR", "SR", "AED", "DH", "DHS", "USD", "US", "EUR", "GBP");
+        "RS", "INR", "SAR", "SR", "AED", "DH", "DHS", "USD", "US", "EUR", "GBP", "RM", "MYR");
 
     private record ParsedNumber(BigDecimal value, boolean twoDecimals) {
     }
@@ -142,6 +142,6 @@ public final class MoneyParser {
 
     // a minus sign or opening parenthesis, optionally followed by a currency marker, e.g. "-Rs. 12.00"
     private static final Pattern NEGATIVE_PREFIX = Pattern.compile(
-        "(?:^|[\\s:])[-−(]\\s*(?:Rs\\.?|INR|SAR|AED|USD|EUR|GBP|SR|[$₹€£])?\\s*$",
+        "(?:^|[\\s:])[-−(]\\s*(?:Rs\\.?|INR|SAR|AED|USD|EUR|GBP|MYR|SR|RM|[$₹€£])?\\s*$",
         Pattern.CASE_INSENSITIVE);
 }

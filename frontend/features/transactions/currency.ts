@@ -4,7 +4,7 @@
 export const DEFAULT_CURRENCY = "INR";
 
 // The markets the OCR and categorizer are built for come first.
-export const COMMON_CURRENCIES = ["INR", "USD", "AED", "SAR", "EUR", "GBP", "SGD", "AUD", "CAD", "JPY"] as const;
+export const COMMON_CURRENCIES = ["INR", "USD", "AED", "SAR", "EUR", "GBP", "SGD", "AUD", "CAD", "JPY", "MYR"] as const;
 
 export function normalizeCurrency(code: string | null | undefined): string | null {
   const c = (code ?? "").trim().toUpperCase();

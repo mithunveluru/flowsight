@@ -15,8 +15,8 @@ _DIGITS.update({ord("٫"): ".", ord("٬"): ",", 0x00A0: " ", 0x202F: " "})
 _NUMBER = re.compile(r"(?<![\d])(?<![\d][.,])(\d+(?:[.,']\d+)*)(?!\s*%)(?![.,]?\d)")
 _SPLIT_GROUP = re.compile(r"(?<=\d[.,]) (?=\d{3}(?:[.,]\d))")
 _SPLIT_DECIMAL = re.compile(r"(?<=\d) (?=[.,]\d{2}(?!\d))")
-_NEGATIVE_PREFIX = re.compile(r"(?:^|[\s:])[-\u2212(]\s*(?:Rs\.?|INR|SAR|AED|USD|EUR|GBP|SR|[$₹€£])?\s*$", re.I)
-_CURRENCY_WORDS = {"RS", "INR", "SAR", "SR", "AED", "DH", "DHS", "USD", "US", "EUR", "GBP"}
+_NEGATIVE_PREFIX = re.compile(r"(?:^|[\s:])[-\u2212(]\s*(?:Rs\.?|INR|SAR|AED|USD|EUR|GBP|MYR|SR|RM|[$₹€£])?\s*$", re.I)
+_CURRENCY_WORDS = {"RS", "INR", "SAR", "SR", "AED", "DH", "DHS", "USD", "US", "EUR", "GBP", "RM", "MYR"}
 MAX_INTEGER_DIGITS = 9
 
 
@@ -115,6 +115,10 @@ SUBTOTAL = {"subtotal", "sub total", "sub tot", "subtot", "total excl vat", "tot
             "total before tax", "taxable amount", "taxable value", "amount excl vat", "total ex vat", "net sales",
             "المجموع الفرعي"}
 ARABIC_TOTAL = {"الإجمالي", "الاجمالي", "المجموع"}
+# "Total (Inclusive of GST)" is the bill, "Total Excluding GST" is not. Loose on purpose: OCR reads
+# "Inci." and "Exctuding". "Total includes 6% GST 2.20" states a tax amount and must not match.
+_TOTAL_WITH_TAX = re.compile(r"\btotal\b.*\b(?:inc|incl|inci|including|inc\w*ive)\b")
+_TOTAL_BEFORE_TAX = re.compile(r"\btotal\b.*\bex(?:c\w*)?\b")
 TOTAL_KINDS = {"GRAND_TOTAL", "TOTAL"}
 SUMMARY_KINDS = {"GRAND_TOTAL", "TOTAL", "SUBTOTAL", "TAX", "TAX_TOTAL", "DISCOUNT", "SERVICE_CHARGE", "TIP",
                  "ROUND_OFF", "ITEM_COUNT", "SAVINGS"}
@@ -145,6 +149,8 @@ def classify(label: str) -> str:
         return "CHANGE"
     if has("saved", "savings", "saving"):
         return "SAVINGS"
+    if _phrase(j, {"total rounded", "rounded total"}):
+        return "GRAND_TOTAL"
     if _phrase(j, {"round off", "roundoff", "rounding", "round", "rnd off", "rounded"}):
         return "ROUND_OFF"
     if has("tip", "tips", "gratuity"):
@@ -153,6 +159,11 @@ def classify(label: str) -> str:
         return "SUBTOTAL"
     if _phrase(j, GRAND):
         return "GRAND_TOTAL"
+    if any(x in TAX_WORDS for x in t):
+        if _TOTAL_BEFORE_TAX.search(j):
+            return "SUBTOTAL"
+        if _TOTAL_WITH_TAX.search(j):
+            return "GRAND_TOTAL"
     if has("total", "tot") and any(x in TAX_WORDS for x in t):
         return "TAX_TOTAL"
     if has("service") or _phrase(j, {"svc chg", "svc charge"}):
@@ -183,6 +194,8 @@ _CUES = [
     ("AED", r"\+971[\s-]?\d|\b(?:Dubai|Abu\s+Dhabi|Sharjah|Ajman|Fujairah|UAE)\b", 2, re.I),
     ("USD", r"\bUSD\b|US\$", 6, re.I), ("USD", r"\$\s?\d", 4, 0), ("USD", r"\bSales\s+Tax\b", 4, re.I),
     ("USD", r"\b[A-Z]{2}\s+\d{5}(?:-\d{4})?\b|\(\d{3}\)\s?\d{3}-\d{4}", 2, 0),
+    ("MYR", r"\bRM\s?\d|\(\s?RM\s?\)|\bMYR\b", 6, 0), ("MYR", r"\bSDN\.?\s*BHD\b", 4, re.I),
+    ("MYR", r"\+60[\s-]?\d|\b(?:Kuala\s+Lumpur|Selangor|Johor|Penang|Petaling\s+Jaya|Shah\s+Alam|Jalan)\b", 2, re.I),
     ("EUR", r"€|\bEUR\b", 6, re.I), ("GBP", r"£|\bGBP\b", 6, re.I),
 ]
 _CUES = [(c, re.compile(p, f), w) for c, p, w, f in _CUES]
@@ -287,13 +300,27 @@ _STREET_WORD = re.compile(r"(?i)\b(road|street|avenue|lane|nagar|marg|chowk|baza
 _PLACE = re.compile(r"(?i:\b(?:dubai|abu\s+dhabi|sharjah|ajman|fujairah|riyadh|jeddah|khobar|dammam|makkah|madinah|mumbai|"
                     r"bengaluru|bangalore|delhi|chennai|kolkata|hyderabad|pune|gurgaon|gurugram|noida|new\s+york|chicago|"
                     r"san\s+francisco|los\s+angeles)\b)|\b\d{6}\b|\b[A-Z]{2}\s+\d{5}(?:-\d{4})?\b")
+# address lines that start with a building or road word: "Lot 7, ...", "No. 12 Jalan ...", "Jalan Kapar"
+_ADDRESS_LINE = re.compile(r"^\W*(?:(?:lot|plot|shop|unit|block|blk|no|h\.?\s?no|door\s+no)\b\.?\s*[A-Z]{0,2}[\s.-]?\d"
+                           r"|(?:jalan|jln|taman|tmn|kampung|kg|lorong|persiaran|wisma|bandar)\b)", re.I)
+_DOCUMENT_TITLE = re.compile(r"^\W*(?:(?:simplified|full|retail|sales)\s+)?(?:tax\s+invoi\w+|invoi\w+|receipt|cash\s+(?:bill|memo))\b"
+                             r"|\b(?:qty|quantity)\b|^\W*item\b.*\btotal\b|\bnot\s+a\s+receipt\b", re.I)
+_COMPANY_FORM = re.compile(r"\b(?:sdn\.?\s*bhd|bhd|pvt\.?|private\s+limited|ltd|limited|l\.?l\.?c|llp|inc)\b", re.I)
+# weaker: a tagline can hold one too ("Fine Dining Restaurant")
+_SHOP_WORD = re.compile(r"\b(?:enterprises?|restaurants?|restoran|cafe|stores?|mart|supermarket|hypermarket|pharmacy|bakery|trading)\b", re.I)
 _ID_NOISE = re.compile(r"GSTIN|GTIN|\bGST\b|\bCIN\b|\bPAN\b|\bTIN\b|\bEIN\b|\bTRN\b|VAT\s+(?:REG|NO)|Tel\s*:|Ph\s*:|"
                        r"Fax\s*:|@|www\.|http|[0-9]{10,}", re.I)
 _KEY_VALUE = re.compile(r"^\s*[A-Za-z\u0600-\u06FF][A-Za-z\u0600-\u06FF .#]{0,18}[:!]\s*\S")
 _STORE_LINE = re.compile(r"^\W*(?:#|(?:store|str|branch|outlet|shop|location)\b\s*(?:#|no\.?|number)?\s*\d)", re.I)
 _MONEY = re.compile(r"\d[.,]\d{2}(?!\d)")
 _STORE_SUFFIX = re.compile(r"\s*(?:\b(?:store|str|branch)\s*)?(?:#|\bno\.?\s*)\s*\d+\s*$", re.I)
-_LEGAL = re.compile(r"(?:[\s,]+(?:pvt\.?|private|ltd\.?|limited|llc|l\.l\.c\.?|inc\.?|co\.|corp\.?|llp|fze|fzco|plc|est\.?))+\s*$", re.I)
+_REGISTRATION = re.compile(r"\s*\(\s*[A-Z]{0,3}\d{5,}\s*-?\s*[A-Z]?\s*\)?\s*$", re.I)  # "ABC SDN BHD (1070687-M)"
+_LEGAL = re.compile(r"(?:[\s,]+(?:pvt\.?|private|ltd\.?|limited|llc|l\.l\.c\.?|inc\.?|co\.|corp\.?|llp|fze|fzco|plc|est\.?|\(?m\)?\s+sdn|sdn\.?|bhd\.?|s/b))+\s*$", re.I)
+
+
+# company forms and shop words on their own rarely name anybody: "RESTAURANT", "SDN BHD"
+_GENERIC = set("""sdn bhd pvt ltd limited llc llp inc co enterprise enterprises restaurant restaurants restoran cafe store
+stores mart supermarket hypermarket pharmacy bakery trading""".split())
 
 
 def is_heading(text: str) -> bool:
@@ -307,7 +334,7 @@ def excluded(text: str) -> bool:
         return True
     if sum(c.isdigit() for c in text) / len(text) > 0.5:
         return True
-    for p in (_MONEY, _KEY_VALUE, _STORE_LINE, _STREET, _STREET_WORD, _PLACE, _ID_NOISE):
+    for p in (_MONEY, _KEY_VALUE, _STORE_LINE, _STREET, _STREET_WORD, _PLACE, _ADDRESS_LINE, _DOCUMENT_TITLE, _ID_NOISE):
         if p.search(text):
             return True
     return is_heading(text)
@@ -315,6 +342,7 @@ def excluded(text: str) -> bool:
 
 def clean_merchant(raw: str) -> str:
     s = _STORE_SUFFIX.sub("", raw.strip()).strip()
+    s = _REGISTRATION.sub("", s) or s
     s2 = _LEGAL.sub("", s).strip()
     s = s2 or s
     s = re.sub(r"^[^\w]+|[^\w)]+$", "", s).strip()
@@ -338,7 +366,13 @@ def merchant_score(line: Line, rel_top: float, median_height: float) -> float:
     s += min(1.0, line.confidence) * 0.30
     if median_height and line.height >= 1.2 * median_height:
         s += 0.15
+    if _COMPANY_FORM.search(text):
+        s += 0.20
+    elif _SHOP_WORD.search(text):
+        s += 0.10
     letters = [c for c in text if c.isalpha()]
+    if len(letters) < 4 and line.confidence < 0.85:
+        return 0.0  # a logo read as a few stray letters
     if len(letters) >= 2 and sum(c.isupper() for c in letters) / len(letters) >= 0.85:
         s += 0.20
     elif sum(w[:1].isupper() for w in text.split()) / max(1, len(text.split())) >= 0.6:
@@ -346,7 +380,10 @@ def merchant_score(line: Line, rel_top: float, median_height: float) -> float:
     s += 0.10 if len(text) <= 30 else 0.04 if len(text) <= 60 else 0
     if len(letters) / len(text) >= 0.75:
         s += 0.05
-    return s
+    # on real receipts a line read below this names the merchant one time in six: ask instead
+    if line.confidence < 0.6:
+        s *= 0.6
+    return s / 2 if all(w in _GENERIC for w in tokens(text)) else s
 
 
 # ---------------------------------------------------------------- one pass
@@ -362,6 +399,7 @@ class AmountLine:
     text: str
     value: Decimal
     index: int
+    suspect: bool = False  # a whole number or a tax-table row standing where a total should be
 
 
 @dataclass
@@ -399,7 +437,11 @@ def amount_line(text: str, index: int) -> AmountLine | None:
         masked = last.start > 0 and norm[last.start - 1] in "*#xX"
         if not masked and last.value > 0 and len(str(int(last.value))) <= 6:
             chosen = last
-    return AmountLine(kind, text, chosen.value, index) if chosen else None
+    if chosen is None:
+        return None
+    # "Total 21.00 1.26" is the foot of a tax table: net and tax, neither of them the total
+    table_row = kind in TOTAL_KINDS and sum(a.two_decimals for a in found) >= 2
+    return AmountLine(kind, text, chosen.value, index, table_row or not chosen.two_decimals)
 
 
 def item_from(line: AmountLine) -> Item | None:
@@ -435,6 +477,10 @@ def read_pass(lines: list[Line]) -> Parsed:
     lines = [l for l in lines if l.text and l.text.strip()]
     text = "\n".join(l.text for l in lines)
     amounts = [a for i, l in enumerate(lines) if (a := amount_line(l.text.strip(), i))]
+    # whole numbers are normal totals where the receipt prints no decimals at all
+    if sum(a.kind == "OTHER" and not a.suspect for a in amounts) == 0:
+        for a in amounts:
+            a.suspect = a.suspect and len([x for x in find_amounts(a.text) if x.two_decimals]) >= 2
     end = min((a.index for a in amounts if a.kind in SUMMARY_KINDS), default=len(lines))
     items = []
     for a in amounts:

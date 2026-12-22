@@ -14,6 +14,7 @@ from app.ocr.text import CENT, TOTAL_KINDS, Parsed
 ACCEPT_AT = 0.90
 HIGHLIGHT_AT = 0.60
 UNPRINTED_ROUNDING = Decimal("0.50")
+ROUNDED = Decimal("0.05")  # the smallest coin bills are rounded to: 5 sen in Malaysia, whole rupees in India
 
 
 def decision(confidence: float) -> str:
@@ -40,6 +41,7 @@ class Evidence:
     arithmetic: str | None = None
     derived: bool = False
     last_total: bool = False
+    suspect: bool = False  # every line it was read from is doubtful, see AmountLine.suspect
     label: str | None = None
     passes: set = field(default_factory=set)
     sources: set = field(default_factory=set)
@@ -50,6 +52,7 @@ class Evidence:
     def score(self) -> float:
         s = (0.40 if self.arithmetic else 0) + (0.25 if self.grand else 0.18 if self.labelled else 0)
         s += (0.40 if self.payment else 0) + (0.04 if self.last_total else 0)
+        s -= 0.35 if self.suspect and not self.arithmetic else 0
         return s + 0.03 * min(2, len(self.passes) - 1) + (0.10 if "vision" in self.sources else 0)
 
     def basis(self) -> str:
@@ -88,7 +91,7 @@ def confidence_of(e: Evidence) -> float:
         c = 0.45
     if len(e.passes) > 1 and c < 0.98:
         c = min(0.99, c + 0.02)
-    return c
+    return min(c, 0.45) if e.suspect and not e.arithmetic else c
 
 
 @dataclass
@@ -175,11 +178,13 @@ def reconcile(passes: list[Parsed], vision_total: Decimal | None = None) -> Tota
     for k, p in enumerate(passes):
         c = components(p)
         totals = [a for a in p.amounts if a.kind in TOTAL_KINDS and a.value > 0]
-        last = max((a.index for a in totals), default=-1)
+        last = max((a.index for a in totals if not a.suspect), default=-1)
         comps.append(c)
         totals_by_pass.append([a.value for a in totals])
         for a in totals:
+            seen = a.value in ev and not ev[a.value].derived
             e = get(a.value)
+            e.suspect = a.suspect and (e.suspect or not seen)
             if e.derived:
                 e.payment = True
             e.labelled, e.derived = True, False
@@ -222,12 +227,23 @@ def reconcile(passes: list[Parsed], vision_total: Decimal | None = None) -> Tota
     if not ev:
         return TotalResult(None, 0.0, "ASK_USER", "not found", False, [], any(items_ok))
 
+    # "TOTAL 6570" where another line or pass read 65.70: the decimal point was lost
+    for value in [v for v in ev if v % 1 == 0 and v / 100 in ev]:
+        del ev[value]
+
     ranked = sorted(ev.values(), key=lambda e: (e.score(), e.value), reverse=True)
     best = ranked[0]
     for other in ranked:
         tips = [abs(t.value) for p in passes for t in p.of("TIP")]
         if other.value > best.value and (other.labelled or other.payment) and any(_close(t, other.value - best.value, 0) for t in tips):
             best = other
+    # "Total incl. GST 23.79, Rounding 0.01, Total 23.80": the rounded figure is what was paid
+    adjustments = [abs(a.value) for p in passes for a in p.of("ROUND_OFF")]
+    for other in ranked:
+        if other.labelled and other.value % ROUNDED == 0 and best.value % ROUNDED != 0 and any(
+                a > 0 and _close(a, abs(other.value - best.value), 0) for a in adjustments):
+            best = other
+            break
 
     conflict = False
     for other in ranked:
