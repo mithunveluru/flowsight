@@ -51,7 +51,7 @@ const ICON_CHOICES = ["🏠", "✈️", "🚗", "💍", "🎓", "💼", "🏖️
 
 const goalSchema = z.object({
   name:          z.string().min(1, "Name is required").max(255),
-  targetAmount:  z.coerce.number({ invalid_type_error: "Enter a valid amount" }).positive("Target must be greater than zero"),
+  targetAmount:  z.coerce.number({ error: "Enter a valid amount" }).positive("Target must be greater than zero"),
   currentAmount: z.coerce.number().min(0).optional(),
   targetDate:    z.string().min(1, "Target date is required"),
   icon:          z.string().optional(),
@@ -59,7 +59,7 @@ const goalSchema = z.object({
 type GoalFormValues = z.infer<typeof goalSchema>;
 
 const contributionSchema = z.object({
-  amount: z.coerce.number({ invalid_type_error: "Enter an amount" }).positive("Amount must be greater than zero"),
+  amount: z.coerce.number({ error: "Enter an amount" }).positive("Amount must be greater than zero"),
 });
 type ContributionValues = z.infer<typeof contributionSchema>;
 
@@ -336,7 +336,7 @@ function GoalFormDrawer({
   const tomorrow = new Date(Date.now() + 86400000).toISOString().split("T")[0];
 
   const { register, handleSubmit, formState: { errors, isSubmitting } } =
-    useForm<GoalFormValues>({
+    useForm<z.input<typeof goalSchema>, unknown, GoalFormValues>({
       resolver: zodResolver(goalSchema),
       defaultValues: {
         name:          goal?.name ?? "",
@@ -442,7 +442,7 @@ function ContributeDrawer({
 }) {
   const [serverError, setServerError] = useState<string | null>(null);
   const { register, handleSubmit, formState: { errors, isSubmitting } } =
-    useForm<ContributionValues>({ resolver: zodResolver(contributionSchema) });
+    useForm<z.input<typeof contributionSchema>, unknown, ContributionValues>({ resolver: zodResolver(contributionSchema) });
 
   const onSubmit = async (data: ContributionValues) => {
     if (!goalId) return;

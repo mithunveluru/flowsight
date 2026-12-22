@@ -58,7 +58,7 @@ const STATUS_META: Record<BudgetStatus, { label: string; cls: string; tone: Prog
 
 const schema = z.object({
   category:     z.string().optional(),
-  monthlyLimit: z.coerce.number({ invalid_type_error: "Enter a valid amount" }).positive("Amount must be greater than zero"),
+  monthlyLimit: z.coerce.number({ error: "Enter a valid amount" }).positive("Amount must be greater than zero"),
   rollover:     z.boolean().optional(),
 });
 type FormValues = z.infer<typeof schema>;
@@ -311,7 +311,7 @@ function BudgetFormDrawer({
     setValue,
     watch,
     formState: { errors, isSubmitting },
-  } = useForm<FormValues>({
+  } = useForm<z.input<typeof schema>, unknown, FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
       category:     budget?.category ?? undefined,
