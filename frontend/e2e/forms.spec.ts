@@ -87,6 +87,8 @@ test("a page that breaks keeps the navigation and offers a retry", async ({ page
   await page.goto("/dashboard/budgets");
   await expect(page.getByText("This page hit a problem")).toBeVisible();
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Goals" })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("button", { name: "Open navigation" })).toBeVisible();
 });
 
