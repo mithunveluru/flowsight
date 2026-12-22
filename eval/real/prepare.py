@@ -4,6 +4,7 @@
 
 DIR/sroie.parquet  ICDAR2019 SROIE test split: scanned Malaysian receipts, CC BY 4.0
 DIR/pcard.csv      Oklahoma state purchase-card transactions; labels come from the merchant code (MCC)
+DIR/dc.csv         optional: District of Columbia purchase cards, held out: never look at or tune on it
 DIR/order.asc, DIR/trans.asc   PKDD'99 "Berka": anonymised Czech bank accounts, 1993-1998
 Needs pyarrow for SROIE. Cardholder names in the card file are never read into the output.
 """
@@ -89,22 +90,49 @@ MCC = [(category, re.compile(pattern)) for category, pattern in [
 ]]
 
 
+# The District of Columbia spells the same codes differently and gives big chains their own.
+MCC_DC = [(category, re.compile(pattern)) for category, pattern in [
+    ("TRAVEL", r"AIRLINES|AIRWAYS|^DELTA$|^FRONTIER$|TRAVEL AGENCIES|LODGING|HOTEL|\bINNS?\b|SUITES|^HILTON|MARRIOTT"
+               r"|^SHERATON$|^WESTIN$|^DOUBLETREE$|^WYNDHAM$|^HYATT PLACE$|^PASSENGER RAILWAYS$|^AIR CARRIERS"),
+    ("FOOD_DINING", r"^EATING PLACES|^FAST FOOD|^CATERERS|^BAKERIES|^DRINKING PLACES|^BARS"),
+    ("GROCERIES", r"^GROCERY STORES"),
+    ("TRANSPORTATION", r"^SERVICE STATIONS|^FUEL DISPENSER|TOLLS$|PARKING|TAXICABS|^BUS LINES|^TRANSPRTN-SUBRBN"),
+    ("UTILITIES", r"^UTLTS|^TELECOM INCL|^CABLE  SATELLITE"),
+    ("HEALTHCARE", r"^DRUG STORES|^DOCTORS|^DENTISTS|^OPTICIANS|^HOSPITALS|^HEALTH PRACTITIONERS"),
+    ("ENTERTAINMENT", r"^MOTION PICTURE THEAT|^THEATRICAL|^TOURIST ATTRACTIONS|^AMUSEMENT"),
+    ("EDUCATION", r"^SCHOOLS|^COLLEGES"),
+    ("FINANCE", r"^INSURANCE"),
+    ("SUBSCRIPTIONS", r"^COMPUTER SOFTWARE STORES|^DIRECT MARKETING-CONTINUITY|^Applications - Excludes"),
+    ("OTHER", r"^POSTAL SERVICES|^COURIER|^ORGANIZATIONS  CHARITABLE|^GOVERNMENT SERVICES|^DRY CLEANERS"),
+    ("SHOPPING", r"^DISCOUNT STORES|^VARIETY STORES|^DEPARTMENT STORES|CLOTHING STORES|^SHOE STORES|^SPORTING GOODS"
+                 r"|^ELECTRONIC SALES|^HARDWARE STORES|^HOME SUPPLY|CRAFT SHOPS|^GAME  TOY|^PET SHOPS|^GIFT  CARD"
+                 r"|^WHOLESALE CLUBS|^EQUIP  FURNITURE|^ACCESSORY AND APPAREL|^FLORISTS"),
+]]
+
+
 def categorization(raw, out):
+    card_cases(raw / "pcard.csv", out / "categorization.csv", MCC, "MERCHANT", "AMOUNT")
+    if (raw / "dc.csv").exists():
+        card_cases(raw / "dc.csv", out / "categorization-heldout-dc.csv", MCC_DC, "VENDOR_NAME", "TRANSACTION_AMOUNT")
+
+
+def card_cases(source, target, codes, merchant_column, amount_column):
     unique, used = {}, Counter()
-    with open(raw / "pcard.csv", encoding="utf-8", errors="replace", newline="") as f:
+    with open(source, encoding="utf-8", errors="replace", newline="") as f:
         for r in csv.DictReader(f):
-            code, merchant, amount = r["MCC_DESCRIPTION"].strip(), r["MERCHANT"].strip(), float(r["AMOUNT"])
-            category = next((c for c, p in MCC if p.search(code)), None)
+            code, merchant = (r["MCC_DESCRIPTION"] or "").strip(), (r[merchant_column] or "").strip()
+            amount = float(r[amount_column] or 0)
+            category = next((c for c, p in codes if p.search(code)), None)
             key = " ".join(re.findall(r"[A-Z]{2,}", merchant.upper())[:2])  # one row per merchant, not per store
             if category and key and amount > 0:
                 used[category] += 1
                 unique.setdefault(key, (merchant, amount, category))
-    with open(out / "categorization.csv", "w", encoding="utf-8", newline="") as f:
+    with open(target, "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f)
         w.writerow(["id", "region", "description", "merchant", "amount", "currency", "category"])
         for i, (merchant, amount, category) in enumerate(unique.values()):
             w.writerow([f"card-{i:05d}", "US", merchant, "", f"{amount:.2f}", "USD", category])
-    print(f"categorization: {len(unique)} merchants from {sum(used.values())} transactions",
+    print(f"{target.stem}: {len(unique)} merchants from {sum(used.values())} transactions",
           dict(Counter(v[2] for v in unique.values())))
 
 
@@ -187,13 +215,14 @@ def recurring(accounts, raw, out, users=150):
           dict(Counter(g["kind"] for c in cases for g in c["groups"])))
 
 
-def forecast(accounts, out, users=160, horizon=3):
-    """Same shape as eval/forecast/generate.py: one origin a month, next three months complete."""
+def forecast(accounts, out, users=160, train_users=300, horizon=3):
+    """Same shape as eval/forecast/generate.py: one origin a month, next three months complete.
+    forecast-train.jsonl holds other accounts, for app.forecaster.calibrate --widen."""
     rng = random.Random(SEED + 1)
     ids = sorted(accounts, key=int)
     rng.shuffle(ids)
     histories = []
-    for a in ids[:users]:
+    for a in ids[:users + train_users]:
         tx = accounts[a]
         start = tx[0][0]
         last = min(tx[-1][0], start + timedelta(days=30 * rng.randint(8, 36)))
@@ -210,6 +239,9 @@ def forecast(accounts, out, users=160, horizon=3):
         if origins:
             histories.append({"user": f"acc{a}", "tags": [], "start": start.isoformat(), "end": end.isoformat(),
                               "origins": origins, "tx": kept})
+    scored = set(f"acc{a}" for a in ids[:users])
+    write_jsonl(out / "forecast-train.jsonl", [h for h in histories if h["user"] not in scored])
+    histories = [h for h in histories if h["user"] in scored]
     write_jsonl(out / "forecast.jsonl", histories)
     print(f"forecast: {len(histories)} accounts, {sum(len(h['origins']) for h in histories)} origins")
 

@@ -1,4 +1,5 @@
-"""Seeded synthetic training corpus for the categorizer.
+"""Seeded training corpus for the categorizer: synthetic descriptors over known brands, generated
+names, and real business names from Overture Maps (places.tsv.gz, built by eval/real/places.py).
 
 Merchants come from general knowledge of each market (India, US, UAE, Saudi Arabia) and the
 descriptors follow the statement formats banks and card networks use there. The labeled
@@ -9,8 +10,10 @@ Every row carries a `group` (the merchant or template it came from) so validatio
 out whole merchants.
 """
 
+import gzip
 import random
 import string
+from pathlib import Path
 
 REGIONS = ("IN", "US", "AE", "SA")
 
@@ -522,6 +525,9 @@ GENERIC_PER_REGION = 24
 GENERIC_SAMPLES = 3
 EXTRA_SAMPLES = {"INCOME": 16, "TRANSFER": 16, "OTHER": 8, "FINANCE": 8}
 OPAQUE_PER_REGION = 30
+PLACES = Path(__file__).with_name("places.tsv.gz")
+# airlines and booking sites put a ticket or booking number straight after a cut-off name
+TICKET_SAMPLES = 4
 
 
 def build(seed: int = 7) -> list[dict]:
@@ -552,6 +558,27 @@ def build(seed: int = 7) -> list[dict]:
             name = f"{rng.choice(NAME_STEMS[region])} {rng.choice(OPAQUE_SUFFIX[region])}"
             category = rng.choice(OPAQUE_LABELS)
             rows.append(_row(rng, category, region, name, f"opaque:{name.lower()}", kind="purchase"))
+        for name in BRANDS["TRAVEL"].get(region, []):
+            for _ in range(TICKET_SAMPLES):
+                cut = name.upper()[:rng.randint(8, 12)].strip()
+                rows.append(_finish(rng, "TRAVEL", region, f"{cut} {_digits(rng, 13)}", name, cut,
+                                    f"brand:TRAVEL:{name.lower()}", credit=False))
+    rows += places(rng)
+    return rows
+
+
+def places(rng) -> list[dict]:
+    """One row per real name: half inside a bank's statement format, half as the card network prints it."""
+    rows = []
+    for line in gzip.open(PLACES, "rt", encoding="utf-8"):
+        region, category, name = line.rstrip("\n").split("\t")
+        # branches of one chain share a group, so validation never sees a chain it trained on
+        group = "place:" + " ".join(name.lower().split()[:2])
+        if rng.random() < 0.5:
+            rows.append(_row(rng, category, region, name, group))
+        else:
+            descriptor = _descriptor(rng, name)
+            rows.append(_finish(rng, category, region, descriptor, name, descriptor, group, credit=False))
     return rows
 
 
