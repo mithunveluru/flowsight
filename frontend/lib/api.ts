@@ -28,13 +28,17 @@ async function tryRefresh(): Promise<boolean> {
     refreshInFlight = (async () => {
       const { refreshToken, setAuth } = useAuthStore.getState();
       if (!refreshToken) return false;
+      const res = await fetch(`${API_BASE}/api/v1/auth/refresh`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refreshToken }),
+      });
+      // busy or down says nothing about the session: fail this request, stay signed in
+      if (res.status === 429 || res.status >= 500) {
+        throw new ApiError("The server is busy. Try again in a moment.", res.status);
+      }
+      if (!res.ok) return false;
       try {
-        const res = await fetch(`${API_BASE}/api/v1/auth/refresh`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ refreshToken }),
-        });
-        if (!res.ok) return false;
         const data = (await res.json()) as {
           token: string;
           refreshToken: string;
