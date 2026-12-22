@@ -20,7 +20,7 @@ import {
   SheetTitle,
 } from "@/components/ui/dialog";
 import { CountUp, Reveal } from "@/components/motion/primitives";
-import { Alert, ContentBand, Stat, Surface } from "@/components/insight/page-kit";
+import { Alert, Stat, Surface } from "@/components/insight/page-kit";
 import { ProgressBar, type ProgressTone } from "@/components/insight/progress";
 import { StatusMarker } from "@/components/ui/signals";
 import {
@@ -102,7 +102,6 @@ export default function BudgetsPage() {
   return (
     <div className="space-y-sp-max">
       <TitleRow
-        rule={false}
         title="Budgets"
         description="Set monthly limits per category, and watch progress throughout the month."
         actions={
@@ -121,7 +120,7 @@ export default function BudgetsPage() {
       ) : summary && summary.budgetCount > 0 ? (
         <>
           <SummaryCards summary={summary} />
-          <ContentBand tone="blue" space="md">
+          <section>
             <ul className="grid gap-sp-wide sm:grid-cols-2 lg:grid-cols-3">
               {summary.budgets.map((b) => (
                 <BudgetCard
@@ -132,7 +131,7 @@ export default function BudgetsPage() {
                 />
               ))}
             </ul>
-          </ContentBand>
+          </section>
         </>
       ) : (
         <EmptyState
@@ -198,7 +197,7 @@ function BudgetCard({
   const limit = budget.effectiveLimit ?? budget.monthlyLimit;
 
   return (
-    <Surface as="li" tone="canvas" className="min-w-0">
+    <Surface as="li" className="min-w-0">
       <div className="flex items-start justify-between gap-sp-xl">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-sp-sm">
@@ -234,7 +233,7 @@ function BudgetCard({
             <div
               role="img"
               aria-label={`Spent ${formatINR(budget.currentSpend)}. Projected month-end ${formatINR(pace.projected)}, likely between ${formatINR(pace.lower80)} and ${formatINR(pace.upper80)}. Limit ${formatINR(pace.limit)}.`}
-              className="relative h-2.5 rounded-sm bg-band"
+              className="relative h-2.5 rounded-full bg-band"
             >
               <span
                 aria-hidden="true"
@@ -391,7 +390,7 @@ function BudgetFormDrawer({
               </div>
             </Field>
 
-            <div className="flex items-start gap-sp-xl rounded-md bg-chrome p-sp-wide">
+            <div className="flex items-start gap-sp-xl glass-well rounded-md p-sp-wide">
               <input
                 id="rollover"
                 type="checkbox"

@@ -104,7 +104,7 @@ export default function AddManuallyPage() {
   };
 
   return (
-    <div className="max-w-xl space-y-sp-giant">
+    <div className="mx-auto max-w-xl space-y-sp-giant">
       <TitleRow
         title="Add manually"
         description="Leave the category blank and we will suggest one, with how sure we are."
@@ -131,7 +131,7 @@ export default function AddManuallyPage() {
           </div>
         </SavedTransactionPanel>
       ) : (
-        <div className="rounded-md bg-chrome p-4 sm:p-6">
+        <div className="glass rounded-lg p-4 sm:p-6">
           <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
             {serverError && (
               <div role="alert" className="rounded-md border border-warning/25 bg-warning-soft px-3 py-2.5 text-sm text-warning">

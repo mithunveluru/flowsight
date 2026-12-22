@@ -19,7 +19,7 @@ import { EvidenceDrawer, EvidenceTrigger } from "@/components/ui/evidence-drawer
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
 import { CountUp, Reveal, Stagger, StaggerItem } from "@/components/motion/primitives";
 import { EvidenceChips, type Severity } from "@/components/ui/signals";
-import { ContentBand, SectionHead, Stat, Surface } from "@/components/insight/page-kit";
+import { SectionHead, Stat, Surface } from "@/components/insight/page-kit";
 import { cn } from "@/lib/utils";
 
 function formatINR(v: number) {
@@ -47,7 +47,7 @@ export default function InsightsPage() {
   if (query.isPending) {
     return (
       <div className="space-y-sp-hero">
-        <TitleRow rule={false} title="Habits" />
+        <TitleRow title="Habits" />
         <LoadingState variant="card" rows={3} label="Reading your spending habits" />
       </div>
     );
@@ -56,7 +56,7 @@ export default function InsightsPage() {
   if (query.isError) {
     return (
       <div className="space-y-sp-hero">
-        <TitleRow rule={false} title="Habits" />
+        <TitleRow title="Habits" />
         <ErrorState title="Habits did not load" error={query.error} onRetry={() => query.refetch()} />
       </div>
     );
@@ -73,7 +73,6 @@ export default function InsightsPage() {
   return (
     <div className="space-y-sp-hero">
       <TitleRow
-        rule={false}
         title="Habits"
         description={
           summary
@@ -147,7 +146,7 @@ function SavingsFigure({
   const counted = recommendations.filter((r) => r.source === "LEAK" && r.potentialMonthlySaving);
   const rupee = (v: number) => `₹${v.toLocaleString("en-IN")}`;
   return (
-    <Surface tone="blue" className="grid gap-sp-giant p-sp-max sm:grid-cols-[1fr_auto] sm:items-end">
+    <Surface tone="tint" className="grid gap-sp-giant p-sp-max sm:grid-cols-[1fr_auto] sm:items-end">
       <Stat label="Potential monthly savings" large>
         <CountUp value={monthly} format={rupee} />
       </Stat>
@@ -276,7 +275,7 @@ function RecommendationCard({ recommendation: r }: { recommendation: Recommendat
       </div>
       <p className="mt-sp-sm text-sm text-ink-body">{r.description}</p>
       {r.suggestedAction && (
-        <p className="mt-sp-xl flex items-start gap-sp-sm rounded-md bg-band-blue p-sp-xl text-sm text-ink-body">
+        <p className="mt-sp-xl flex items-start gap-sp-sm glass-well rounded-md p-sp-xl text-sm text-ink-body">
           <ArrowRight className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
           {r.suggestedAction}
         </p>
@@ -312,7 +311,7 @@ function RecommendationCard({ recommendation: r }: { recommendation: Recommendat
 
 function ConsequencesSection({ consequences }: { consequences: ConsequenceProjection[] }) {
   return (
-    <ContentBand tone="blue">
+    <section>
       <SectionHead title="The long view" lead="What your recurring choices actually cost over time" />
       <Stagger className="space-y-sp-wide">
         {consequences.map((c, i) => (
@@ -324,7 +323,7 @@ function ConsequencesSection({ consequences }: { consequences: ConsequenceProjec
       <p className="mt-sp-giant text-xs text-ink-meta">
         Opportunity cost assumes 8% annual return compounded monthly, a conservative long-run equity index assumption.
       </p>
-    </ContentBand>
+    </section>
   );
 }
 
@@ -336,7 +335,7 @@ function ConsequenceCard({ projection: p }: { projection: ConsequenceProjection 
     { label: "10 year opportunity cost", value: formatINRCompact(p.tenYearOpportunityCost), hint: "if invested at 8% a year", lead: true },
   ];
   return (
-    <Surface tone="canvas">
+    <Surface>
       <div className="flex items-start justify-between gap-sp-wide">
         <div className="min-w-0">
           <h3 className="text-ty-link font-medium text-ink">{p.label}</h3>

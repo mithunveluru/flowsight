@@ -2,40 +2,22 @@
 
 import * as React from "react";
 import { AlertTriangle } from "lucide-react";
-import { FullBleed } from "@/components/layout/full-bleed";
-import { Band } from "@/components/ui/band";
 import { cn } from "@/lib/utils";
 
-/** A tinted band across the window with the shell's content column inside; the canvas shows between bands. */
-export function ContentBand({
-  tone = "blue",
-  space = "md",
-  children,
-  ...props
-}: Omit<React.ComponentProps<typeof Band>, "bleed" | "tone"> & { tone?: "blue" | "lavender" | "band" | "chrome" | "deep" }) {
-  return (
-    <FullBleed>
-      <Band tone={tone} space={space} {...props}>
-        {children}
-      </Band>
-    </FullBleed>
-  );
-}
-
-/** Flat filled tile: depth comes from the fill, not from a rule or shadow. */
+/** Glass tile. `tint` is the lit one for a page's headline figures; `well` sits inside another tile. */
 export function Surface({
   as: Comp = "div",
-  tone = "chrome",
+  tone = "plain",
   className,
   ...props
-}: React.HTMLAttributes<HTMLElement> & { as?: "div" | "section" | "article" | "li"; tone?: "chrome" | "canvas" | "blue" }) {
+}: React.HTMLAttributes<HTMLElement> & { as?: "div" | "section" | "article" | "li"; tone?: "plain" | "tint" | "well" }) {
   return (
     <Comp
       className={cn(
-        "rounded-md p-sp-giant",
-        tone === "chrome" && "bg-chrome",
-        tone === "canvas" && "bg-canvas",
-        tone === "blue" && "bg-band-blue",
+        "p-sp-giant",
+        tone === "plain" && "glass rounded-lg",
+        tone === "tint" && "glass-tint rounded-lg",
+        tone === "well" && "glass-well rounded-md",
         className
       )}
       {...props}

@@ -137,7 +137,7 @@ export default function ScanReceiptPage() {
   const blocked = quota != null && !quota.canProcess;
 
   return (
-    <div className="max-w-2xl space-y-sp-giant">
+    <div className="mx-auto max-w-2xl space-y-sp-giant">
       <TitleRow
         title="Scan receipt"
         description="We read the merchant, total and date into a draft. Nothing is saved until you confirm it."
@@ -194,7 +194,7 @@ export default function ScanReceiptPage() {
           }}
           className={cn(
             "flex flex-col items-center justify-center rounded-lg border-2 border-dashed px-4 py-10 text-center transition-colors sm:p-12",
-            dragging ? "border-primary bg-band-blue" : "border-input bg-canvas"
+            dragging ? "border-primary bg-band-blue" : "border-input bg-[var(--glass-well)]"
           )}
         >
           <Upload className={cn("mb-3 h-8 w-8", dragging ? "text-primary" : "text-muted-foreground/60")} aria-hidden="true" />
@@ -218,9 +218,9 @@ export default function ScanReceiptPage() {
           )}
         </div>
       ) : (
-        <div className="overflow-hidden rounded-lg bg-chrome">
+        <div className="overflow-hidden glass rounded-lg">
           {preview && (
-            <div className="relative flex max-h-72 justify-center overflow-hidden bg-chrome">
+            <div className="relative flex max-h-72 justify-center overflow-hidden bg-[var(--glass-well)]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={preview} alt="The receipt you chose" className="max-h-72 w-auto object-contain" />
               {phase.kind === "reading" && <ScanLine />}
@@ -282,7 +282,7 @@ export default function ScanReceiptPage() {
       )}
 
       {phase.kind === "idle" && (
-        <div className="rounded-md bg-chrome p-4">
+        <div className="glass rounded-lg p-4">
           <p className="mb-2 text-xs font-medium text-foreground/80">For the best read</p>
           <ul className="list-disc space-y-1 pl-4 text-xs text-muted-foreground">
             <li>Lay the receipt flat in good light, without shadows or glare.</li>

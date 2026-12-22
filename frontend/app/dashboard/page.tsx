@@ -109,7 +109,7 @@ function PartialHistoryNote({ earliest, count }: { earliest: string | null | und
 
   const offerSample = sample.isSuccess && !sample.data.present;
   return (
-    <div role="note" className="flex items-start gap-3 rounded-md bg-band-blue px-4 py-3 text-sm">
+    <div role="note" className="flex items-start gap-3 glass rounded-lg px-4 py-3 text-sm">
       <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
       <p className="text-foreground">
         Trends, habits and money drains need about a month of history; you have {days} {days === 1 ? "day" : "days"}.{" "}

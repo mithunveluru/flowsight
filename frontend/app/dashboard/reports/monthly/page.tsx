@@ -94,7 +94,7 @@ export default function MonthlyReportPage() {
 
         <section>
           <SectionLabel>Overview</SectionLabel>
-          <div className="mt-sp-wide grid grid-cols-2 gap-sp-wide rounded-md bg-chrome p-sp-giant lg:grid-cols-4">
+          <div className="mt-sp-wide grid grid-cols-2 gap-sp-wide glass-tint rounded-lg p-sp-giant lg:grid-cols-4">
             <Stat label="Total spend"   value={formatINR(report.totalSpend)} />
             <Stat label="Total income"  value={formatINR(report.totalIncome)} />
             <Stat
@@ -112,7 +112,7 @@ export default function MonthlyReportPage() {
             <SectionLabel>Behavioral alerts</SectionLabel>
             <ul className="mt-sp-wide space-y-sp-sm">
               {report.alerts.map((a, i) => (
-                <li key={i} className="flex items-start gap-sp-xl rounded-md bg-chrome p-sp-xl">
+                <li key={i} className="flex items-start gap-sp-xl glass-well rounded-md p-sp-xl">
                   <span
                     aria-hidden="true"
                     className={cn(

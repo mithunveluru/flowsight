@@ -99,7 +99,6 @@ export default function SettingsPage() {
   return (
     <div className="space-y-sp-max">
       <TitleRow
-        rule={false}
         title="Settings"
         description="Your profile, appearance, receipt analysis usage, and recent account activity."
       />
@@ -229,7 +228,7 @@ function ReceiptQuotaCard({ account }: { account: Account }) {
       description="Every product feature is available to you. Only receipt analysis is metered."
     >
       {q.unlimited ? (
-        <div className="flex items-center gap-sp-xl rounded-md bg-canvas px-sp-giant py-sp-wide">
+        <div className="flex items-center gap-sp-xl glass-well rounded-md px-sp-giant py-sp-wide">
           <InfinityIcon className="h-5 w-5 shrink-0 text-primary" strokeWidth={2} aria-hidden="true" />
           <div>
             <p className="text-ty-link font-medium text-ink">Unlimited</p>
@@ -287,7 +286,7 @@ function AuditLogCard({
       {log.content.length === 0 ? (
         <p className="py-sp-xl text-center text-sm text-ink-meta">No activity recorded yet.</p>
       ) : (
-        <div className="overflow-x-auto rounded-md bg-canvas">
+        <div className="overflow-x-auto glass-well rounded-md">
           <table>
             <thead>
               <tr>

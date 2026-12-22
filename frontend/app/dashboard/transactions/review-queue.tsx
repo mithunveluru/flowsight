@@ -81,7 +81,7 @@ export function ReviewQueue() {
         <ul className="relative grid gap-3 md:grid-cols-2">
           <ListMotion>
           {open.map((tx) => (
-            <ListItem key={tx.id} className="space-y-3 rounded-md bg-chrome p-4">
+            <ListItem key={tx.id} className="space-y-3 glass rounded-lg p-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="truncate font-medium text-ink">{tx.merchant ?? tx.description}</p>

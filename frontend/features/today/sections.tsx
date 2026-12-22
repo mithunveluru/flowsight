@@ -82,7 +82,7 @@ function Section({
 }) {
   return (
     <section aria-labelledby={`${id}-title`} className={cn("space-y-sp-wide", className)}>
-      <div className="flex min-h-7 items-center justify-between gap-3 border-b border-border pb-sp-sm">
+      <div className="flex min-h-7 items-center justify-between gap-3 ">
         <h2 id={`${id}-title`} tabIndex={-1} className="text-ty-subhead focus:outline-none">
           {title}
         </h2>
@@ -139,7 +139,6 @@ export function WhatChanged({ userId }: { userId: string | undefined }) {
   } else if (!visit.baseline) {
     body = (
       <EmptyState
-        compact
         as="h3"
         icon={<Sparkles strokeWidth={1.75} />}
         title="This is your first look"
@@ -158,7 +157,6 @@ export function WhatChanged({ userId }: { userId: string | undefined }) {
     body =
       changes.length === 0 ? (
         <EmptyState
-          compact
           as="h3"
           icon={<Check strokeWidth={1.75} />}
           title={`Nothing new since ${formatDay(new Date(visit.baseline.at).toISOString())}`}
@@ -178,10 +176,10 @@ export function WhatChanged({ userId }: { userId: string | undefined }) {
 
 function ChangeList({ changes }: { changes: Change[] }) {
   return (
-    <ul className="space-y-sp-xxs">
+    <ul className="glass space-y-sp-xxs rounded-lg p-2">
       {changes.map((c) => (
         <li key={c.id}>
-          <Link href={c.href} className="flex items-center gap-3 rounded-md px-sp-xl py-sp-xl transition-colors duration-fast hover:bg-chrome">
+          <Link href={c.href} className="flex items-center gap-3 rounded-md px-sp-xl py-sp-xl transition-colors duration-fast hover:bg-[var(--glass-well)]">
             <CircleDot className="h-4 w-4 shrink-0 text-primary" strokeWidth={1.75} aria-hidden="true" />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-medium text-ink">{c.label}</span>
@@ -306,7 +304,7 @@ export function YouCouldRecover({ userId }: { userId: string | undefined }) {
           <ListMotion>
           {drains.map((leak) => (
             <ListItem key={drainKey(leak)}>
-              <div className="flex flex-col gap-3 rounded-md bg-chrome p-5 sm:flex-row sm:items-start sm:justify-between">
+              <div className="flex flex-col gap-3 glass glass-lift rounded-lg p-5 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
                   <h3 className="text-title">{leak.title}</h3>
                   <p className="mt-1 text-supporting">{leak.description}</p>
@@ -359,7 +357,6 @@ export function ThisMonth({ earliest }: { earliest: string | null | undefined })
   } else if (overview.data.transactionCount === 0) {
     body = (
       <EmptyState
-        compact
         as="h3"
         title="No transactions this month yet"
         description="Scan a receipt or import a statement that covers this month."
@@ -376,7 +373,7 @@ export function ThisMonth({ earliest }: { earliest: string | null | undefined })
     const net = o.netCashflow;
     body = (
       <div className="space-y-5">
-        <div className="rounded-md bg-band-blue p-5">
+        <div className="glass-tint rounded-lg p-5">
           <dl className="grid grid-cols-2 gap-4">
             <div className="col-span-2">
               <dt className="stat-label flex items-center gap-1">
@@ -409,9 +406,10 @@ export function ThisMonth({ earliest }: { earliest: string | null | undefined })
               <dd className="stat-value-sm mt-1"><CountUp value={o.totalSpend} format={formatRupees} /></dd>
             </div>
             <div>
-              <dt className="stat-label flex items-center gap-1">
-                Typical month
-                {typical && (
+              <dt className="stat-label">Typical month</dt>
+              {typical ? (
+                <dd className="stat-value-sm mt-1 flex flex-wrap items-center gap-x-1">
+                  <CountUp value={typical.average} format={formatRupees} />
                   <EvidenceDrawer
                     title="Typical monthly spend"
                     value={formatRupees(typical.average)}
@@ -422,10 +420,7 @@ export function ThisMonth({ earliest }: { earliest: string | null | undefined })
                     }}
                     trigger={<EvidenceTrigger label="typical monthly spend" />}
                   />
-                )}
-              </dt>
-              {typical ? (
-                <dd className="stat-value-sm mt-1"><CountUp value={typical.average} format={formatRupees} /></dd>
+                </dd>
               ) : (
                 <dd className="mt-1.5 text-caption">Needs a full month of history</dd>
               )}
@@ -476,10 +471,10 @@ export function RecentActivity() {
       <ErrorState compact title="Recent transactions didn't load" error={transactions.error} onRetry={transactions.refetch} />
     );
   } else if (transactions.data.content.length === 0) {
-    body = <EmptyState compact as="h3" title="No transactions yet" description="Anything you capture shows up here first." />;
+    body = <EmptyState as="h3" title="No transactions yet" description="Anything you capture shows up here first." />;
   } else {
     body = (
-      <Table>
+      <Table containerClassName="glass rounded-lg">
         <caption className="sr-only">The five most recent transactions</caption>
         <TableHeader>
           <TableRow>
@@ -554,7 +549,7 @@ export function SetupChecklist({ userId }: { userId: string | undefined }) {
         </Button>
       }
     >
-      <div className="rounded-md bg-chrome p-5">
+      <div className="glass rounded-lg p-5">
         <p className="text-caption">
           {done} of {items.length} done
         </p>

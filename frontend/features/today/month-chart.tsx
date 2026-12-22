@@ -34,6 +34,12 @@ export default function MonthChart({ data, typical }: { data: MonthBar[]; typica
       >
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}>
+            <defs>
+              <linearGradient id="month-spend" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="hsl(var(--chart-spend))" />
+                <stop offset="1" stopColor="hsl(var(--chart-spend))" stopOpacity="0.55" />
+              </linearGradient>
+            </defs>
             <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--chart-grid))" vertical={false} />
             <XAxis dataKey="label" tick={{ fontSize: 11, fill: "hsl(var(--chart-axis))" }} axisLine={false} tickLine={false} />
             <YAxis
@@ -47,7 +53,7 @@ export default function MonthChart({ data, typical }: { data: MonthBar[]; typica
               formatter={(v: unknown) => [formatRupees(Number(v)), "Spent"]}
               contentStyle={{
                 fontSize: 12,
-                borderRadius: 8,
+                borderRadius: 12,
                 border: "1px solid hsl(var(--border))",
                 background: "hsl(var(--popover))",
                 color: "hsl(var(--popover-foreground))",
@@ -57,11 +63,11 @@ export default function MonthChart({ data, typical }: { data: MonthBar[]; typica
             {typical != null && (
               <ReferenceLine y={typical} stroke="hsl(var(--chart-axis))" strokeDasharray="4 4" />
             )}
-            <Bar dataKey="spend" radius={[4, 4, 0, 0]} maxBarSize={36} isAnimationActive={false}>
+            <Bar dataKey="spend" radius={[8, 8, 0, 0]} maxBarSize={36} isAnimationActive={false}>
               {data.map((d) => (
                 <Cell
                   key={d.label}
-                  fill="hsl(var(--chart-spend))"
+                  fill="url(#month-spend)"
                   fillOpacity={d.partial ? 0.55 : 1}
                 />
               ))}

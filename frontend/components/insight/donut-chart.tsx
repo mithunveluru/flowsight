@@ -17,7 +17,7 @@ export interface DonutItem {
 }
 
 const SIZE = 200;
-const STROKE = 28;
+const STROKE = 22;
 const R = (SIZE - STROKE) / 2;
 const C = 2 * Math.PI * R;
 
@@ -95,11 +95,11 @@ export function DonutChart({
             onPointerEnter={() => setActive(item.key)}
             className={cn(
               "flex items-center justify-between gap-sp-xl rounded-sm px-sp-sm py-sp-xs text-sm transition-colors duration-fast",
-              active === item.key && "bg-chrome"
+              active === item.key && "bg-[var(--glass-well)]"
             )}
           >
             <span className="flex min-w-0 items-center gap-sp-sm">
-              <span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-sm" style={{ backgroundColor: item.color }} />
+              <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />
               <span className="truncate text-ink">{item.label}</span>
             </span>
             <span className="shrink-0 tabular-nums text-ink-meta">

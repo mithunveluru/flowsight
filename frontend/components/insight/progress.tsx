@@ -10,8 +10,8 @@ import { cn } from "@/lib/utils";
 export type ProgressTone = "primary" | "navy" | "warning";
 
 const FILL: Record<ProgressTone, string> = {
-  primary: "bg-primary",
-  navy: "bg-navy",
+  primary: "bg-gradient-to-r from-primary to-[hsl(var(--chart-8))]",
+  navy: "bg-primary-deep dark:bg-primary-hover",
   warning: "bg-warning",
 };
 
@@ -53,10 +53,10 @@ export function ProgressBar({
       aria-valuemax={100}
       aria-valuenow={Math.round(pct)}
       aria-valuetext={valueText}
-      className={cn("relative w-full overflow-hidden rounded-sm bg-band", size === "sm" ? "h-1.5" : "h-2", className)}
+      className={cn("relative w-full overflow-hidden rounded-full bg-band", size === "sm" ? "h-1.5" : "h-2", className)}
     >
       <m.div
-        className={cn("h-full w-full origin-left", FILL[tone])}
+        className={cn("h-full w-full origin-left rounded-full", FILL[tone])}
         initial={{ scaleX: reduced ? pct / 100 : 0, opacity: reduced ? 0 : 1 }}
         animate={{ scaleX: target, opacity: 1 }}
         transition={{ duration: reduced ? DURATION.fast : DURATION.draw, ease: EASE_STANDARD }}

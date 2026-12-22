@@ -18,7 +18,7 @@ import type {
   DateRangePreset,
 } from "@/features/analytics/types";
 import { CountUp, Reveal } from "@/components/motion/primitives";
-import { ContentBand, SectionHead, Stat, Surface } from "@/components/insight/page-kit";
+import { SectionHead, Stat, Surface } from "@/components/insight/page-kit";
 import { CategoryDonutChart, SpendTrendChart, TopMerchantsChart } from "./charts";
 import { ChartSkeleton } from "@/components/ui/chart-frame";
 
@@ -123,7 +123,7 @@ export default function AnalyticsPage() {
       }
     />
   ) : (
-    <div className="space-y-sp-hero">
+    <div className="space-y-sp-max">
       <SummaryCards overview={overview} loading={loading} />
 
       {overview && overview.alerts.length > 0 && (
@@ -133,32 +133,29 @@ export default function AnalyticsPage() {
       )}
 
       <Reveal>
-        <section>
+        <section className="glass rounded-lg p-sp-giant sm:p-sp-max">
           <SectionHead title="Monthly cashflow" lead="Spend against income, over time" />
           <SpendTrendChart trend={trend} loading={loading} />
           {trend && <ForecastNote trend={trend} />}
         </section>
       </Reveal>
 
-      <ContentBand tone="blue">
-        <div className="grid gap-sp-hero lg:grid-cols-2">
-          <section>
-            <SectionHead title="Where your money went" lead={preset === "1M" ? "This month" : "Selected period"} />
-            <CategoryDonutChart overview={overview} loading={loading} />
-          </section>
-          <section>
-            <SectionHead title="Where you spent most" lead="By total outflow" />
-            <TopMerchantsChart overview={overview} loading={loading} />
-          </section>
-        </div>
-      </ContentBand>
+      <div className="grid gap-sp-giant lg:grid-cols-2">
+        <section className="glass rounded-lg p-sp-giant sm:p-sp-max">
+          <SectionHead title="Where your money went" lead={preset === "1M" ? "This month" : "Selected period"} />
+          <CategoryDonutChart overview={overview} loading={loading} />
+        </section>
+        <section className="glass rounded-lg p-sp-giant sm:p-sp-max">
+          <SectionHead title="Where you spent most" lead="By total outflow" />
+          <TopMerchantsChart overview={overview} loading={loading} />
+        </section>
+      </div>
     </div>
   );
 
   return (
     <div className="space-y-sp-max">
       <TitleRow
-        rule={false}
         title="Trends"
         description="How your money moves, where it goes, and the patterns behind it."
       />
@@ -209,7 +206,7 @@ function SummaryCards({
     { label: "Transactions", value: overview.transactionCount, format: (v: number) => String(v) },
   ];
   return (
-    <Surface className="grid gap-sp-giant sm:grid-cols-2 lg:grid-cols-4">
+    <Surface className="grid gap-sp-giant grid-cols-2 sm:p-sp-max lg:grid-cols-4" tone="tint">
       {cards.map((card) => (
         <Stat key={card.label} label={card.label}>
           <CountUp value={card.value} format={card.format} />
@@ -221,7 +218,7 @@ function SummaryCards({
 
 function AlertsPanel({ alerts }: { alerts: AnalyticsOverview["alerts"] }) {
   return (
-    <section>
+    <section className="glass rounded-lg p-sp-giant sm:p-sp-max">
       <SectionHead title="Worth noticing" />
       <ul className="divide-y divide-border">
         {alerts.map((alert, i) => (
@@ -289,7 +286,7 @@ function DataElsewhereHint({ bounds }: { bounds: ActivityBounds }) {
   const label = monthStart.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
 
   return (
-    <Surface tone="blue" className="p-sp-max">
+    <Surface tone="tint" className="p-sp-max">
       <h2 className="text-ty-subhead text-ink">Your data is here, just outside the current range</h2>
       <p className="mt-sp-sm max-w-prose text-sm text-ink-body">
         You have <span className="font-medium tabular-nums text-ink">{bounds.totalTransactionCount}</span> transaction
@@ -312,7 +309,7 @@ function CustomRangeBanner({ from, to }: { from: string; to: string }) {
   const fmt = (iso: string) =>
     new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
   return (
-    <div className="flex flex-wrap items-center justify-between gap-sp-xl rounded-md bg-chrome px-sp-wide py-sp-xl text-sm">
+    <div className="flex flex-wrap items-center justify-between gap-sp-xl glass rounded-lg px-sp-wide py-sp-xl text-sm">
       <span className="text-ink-meta">
         Viewing custom range: <span className="font-medium text-ink">{fmt(from)} to {fmt(to)}</span>
       </span>

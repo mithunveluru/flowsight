@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, FlaskConical, Loader2, Receipt, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { TitleRow } from "@/components/layout/title-row";
 import { Card } from "@/components/ui/card";
 import { useAnnounce } from "@/components/ui/announcer";
 import { useLoadSampleData, useSampleDataStatus } from "@/features/onboarding/hooks";
@@ -33,13 +34,10 @@ export default function WelcomePage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-8">
-      <div>
-        <p className="text-overline">Getting started</p>
-        <h1 className="mt-1 text-headline sm:text-display">Welcome{firstName ? `, ${firstName}` : ""}</h1>
-        <p className="mt-2 max-w-2xl text-supporting">
-          FlowSight works from your transactions. Pick one way in; you can add the others later.
-        </p>
-      </div>
+      <TitleRow
+        title={`Welcome${firstName ? `, ${firstName}` : ""}`}
+        description="FlowSight works from your transactions. Pick one way in; you can add the others later."
+      />
 
       <ul className="grid gap-4 md:grid-cols-3">
         <PathCard
@@ -124,11 +122,11 @@ function PathCard({
   error?: string;
 }) {
   return (
-    <Card as="li" padding="lg" className="flex flex-col">
+    <Card as="li" variant="interactive" padding="lg" className="flex flex-col">
       <div className="flex items-start justify-between gap-3">
         <span
           aria-hidden="true"
-          className="flex h-9 w-9 items-center justify-center rounded-lg bg-muted text-foreground [&_svg]:h-4 [&_svg]:w-4"
+          className="icon-tile flex h-12 w-12 items-center justify-center rounded-md [&_svg]:h-6 [&_svg]:w-6"
         >
           {icon}
         </span>
