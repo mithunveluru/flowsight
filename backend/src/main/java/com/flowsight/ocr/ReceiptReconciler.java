@@ -28,6 +28,8 @@ public class ReceiptReconciler {
     private static final BigDecimal CENT = new BigDecimal("0.01");
     // a total printed rounded to the rupee/riyal without a round-off line
     private static final BigDecimal UNPRINTED_ROUNDING = new BigDecimal("0.50");
+    // the smallest coin bills are rounded to: 5 sen in Malaysia, whole rupees in India
+    private static final BigDecimal ROUNDED = new BigDecimal("0.05");
     private static final int MAX_OPTIONS = 4;
 
     public record TotalAssessment(
@@ -53,6 +55,7 @@ public class ReceiptReconciler {
         boolean arithmetic;
         boolean derived;
         boolean lastTotal;
+        boolean suspect; // every line it was read from is doubtful, see AmountLine.suspect
         String label;
         String arithmeticBasis;
         int arithmeticPass = -1;
@@ -75,6 +78,7 @@ public class ReceiptReconciler {
             // what the customer actually paid is the transaction amount, tip included
             if (payment) s += 0.40;
             if (lastTotal) s += 0.04;
+            if (suspect && !arithmetic) s -= 0.35;
             s += 0.03 * Math.min(2, passes.size() - 1);
             return s;
         }
@@ -108,12 +112,14 @@ public class ReceiptReconciler {
             Components c = components(p);
             List<ReceiptTextParser.AmountLine> totals = p.amounts().stream()
                 .filter(a -> a.kind().isTotal() && a.value().signum() > 0).toList();
-            int lastTotalIndex = totals.stream().mapToInt(ReceiptTextParser.AmountLine::index).max().orElse(-1);
+            int lastTotalIndex = totals.stream().filter(a -> !a.suspect()).mapToInt(ReceiptTextParser.AmountLine::index).max().orElse(-1);
             components.add(c);
             totalsByPass.add(totals);
 
             for (ReceiptTextParser.AmountLine a : totals) {
                 Evidence e = evidence.computeIfAbsent(key(a.value()), x -> new Evidence(scale(a.value())));
+                boolean seen = e.labelled || e.payment;
+                e.suspect = a.suspect() && (e.suspect || !seen);
                 e.labelled = true;
                 // cash minus change already pointed at this value: that is payment evidence
                 if (e.derived) e.payment = true;
@@ -175,6 +181,10 @@ public class ReceiptReconciler {
             return new TotalAssessment(null, FieldAssessment.missing(), false, List.of(), -1, itemsReconciledAny);
         }
 
+        // "TOTAL 6570" where another line or pass read 65.70: the decimal point was lost
+        evidence.values().removeIf(e -> wholeUnits(e.value)
+            && evidence.containsKey(key(e.value.divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP))));
+
         List<Evidence> ranked = new ArrayList<>(evidence.values());
         ranked.sort(Comparator.comparingDouble(Evidence::score).reversed()
             .thenComparing(e -> e.value, Comparator.reverseOrder()));
@@ -184,6 +194,15 @@ public class ReceiptReconciler {
             if (other.value.compareTo(best.value) > 0 && (other.labelled || other.payment)
                 && differsByTip(best.value, other.value, passes)) {
                 best = other;
+            }
+        }
+
+        // "Total incl. GST 23.79, Rounding 0.01, Total 23.80": the rounded figure is what was paid
+        for (Evidence other : ranked) {
+            if (other.labelled && rounded(other.value) && !rounded(best.value)
+                && differsByRounding(best.value, other.value, passes)) {
+                best = other;
+                break;
             }
         }
 
@@ -233,7 +252,7 @@ public class ReceiptReconciler {
         else if (e.labelled) c = 0.55;
         else c = 0.45;
         if (e.passes.size() > 1 && c < 0.98) c = Math.min(0.99, c + 0.02);
-        return c;
+        return e.suspect && !e.arithmetic ? Math.min(c, 0.45) : c;
     }
 
     private static int disagreeingPasses(BigDecimal value, List<ReceiptTextParser.Parsed> passes) {
@@ -301,6 +320,16 @@ public class ReceiptReconciler {
         return null;
     }
 
+    private static boolean rounded(BigDecimal v) {
+        return v.remainder(ROUNDED).signum() == 0;
+    }
+
+    private static boolean differsByRounding(BigDecimal a, BigDecimal b, List<ReceiptTextParser.Parsed> passes) {
+        BigDecimal diff = a.subtract(b).abs();
+        return passes.stream().flatMap(p -> p.ofKind(ReceiptLabels.Kind.ROUND_OFF).stream())
+            .anyMatch(r -> r.value().signum() != 0 && close(r.value().abs(), diff, 0));
+    }
+
     private static boolean differsByTip(BigDecimal low, BigDecimal high, List<ReceiptTextParser.Parsed> passes) {
         BigDecimal diff = high.subtract(low);
         return passes.stream().flatMap(p -> p.ofKind(ReceiptLabels.Kind.TIP).stream())
@@ -355,7 +384,7 @@ public class ReceiptReconciler {
             }
         }
         String label = normalized.substring(0, cut)
-            .replaceAll("(?i)[\\s:@*#=(\\-]*(?:Rs\\.?|INR|SAR|AED|USD|SR|[$₹€£])?[\\s:.@*#=(\\-]*$", "")
+            .replaceAll("(?i)[\\s:@*#=(\\-]*(?:Rs\\.?|INR|SAR|AED|USD|MYR|SR|RM|[$₹€£])?[\\s:.@*#=(\\-]*$", "")
             .trim();
         return label.isEmpty() ? null : label;
     }

@@ -11,8 +11,10 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Timestamp;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.UUID;
 
 // Fixed-window rate limiter backed by Postgres, keyed by client + bucket.
 // State is shared across app instances and survives restarts. The increment is
@@ -21,6 +23,9 @@ import java.time.Instant;
 @Component
 @RequiredArgsConstructor
 @Slf4j
+// On the class, not on check(): the named methods call check() directly, which skips the proxy, so an
+// annotation there left the count in the caller's transaction and a failed login rolled it back.
+@Transactional(propagation = Propagation.REQUIRES_NEW)
 public class RateLimiter {
 
     private static final String UPSERT = """
@@ -33,9 +38,25 @@ public class RateLimiter {
 
     private final JdbcTemplate jdbcTemplate;
 
-    // auth (login/register/refresh/logout): 5/min/IP
+    // login/register: 20/min/IP. Mobile carriers and offices put many people behind one address,
+    // so guessing at a single account is limited separately below.
     public void checkAuthAttempt(String clientId) {
-        check("auth:" + clientId, 5, Duration.ofMinutes(1));
+        check("auth:" + clientId, 20, Duration.ofMinutes(1));
+    }
+
+    // login: 10/15 min per account, whatever the address. Hashed so no email is stored.
+    public void checkLoginForAccount(String email) {
+        check("login:" + UUID.nameUUIDFromBytes(email.getBytes(StandardCharsets.UTF_8)), 10, Duration.ofMinutes(15));
+    }
+
+    // refresh/logout: 60/min/IP. They need a 256-bit token, so there is nothing to guess.
+    public void checkSessionCall(String clientId) {
+        check("session:" + clientId, 60, Duration.ofMinutes(1));
+    }
+
+    // account deletion asks for the password: 5/hour/user
+    public void checkAccountDeletion(UUID userId) {
+        check("account-delete:" + userId, 5, Duration.ofHours(1));
     }
 
     // uploads: 30/hour/user
@@ -53,7 +74,6 @@ public class RateLimiter {
         check("pwreset-confirm:" + clientId, 10, Duration.ofHours(1));
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void check(String key, int capacity, Duration window) {
         long windowMillis = window.toMillis();
         long start = (Instant.now().toEpochMilli() / windowMillis) * windowMillis;

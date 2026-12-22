@@ -1,250 +1,104 @@
 "use client";
 
-// Shared motion primitives; every one gates on prefers-reduced-motion.
+// Shared motion primitives. Entrances, reveals and draws are CSS (app/motion.css) so they run before
+// hydration; framer-motion is kept for what CSS cannot do (presence, height, springs) and loads on demand.
+// Only transform, opacity, clip-path and stroke offset animate (height in Grow only); under
+// prefers-reduced-motion every primitive becomes a short fade with no travel.
 
-import {
-  AnimatePresence,
-  motion,
-  useInView,
-  useMotionValue,
-  useReducedMotion,
-  useTransform,
-  animate as fmAnimate,
-  type MotionProps,
-  type Transition,
-  type Variants,
-} from "framer-motion";
+import { AnimatePresence, LazyMotion, m, useReducedMotion, type MotionProps } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
+import { DURATION } from "./css-motion";
+import { Grow } from "./grow";
+import { EASE_LOOP, EASE_STANDARD, EASE_EXIT, countUpValue, drift, enterTransition } from "./tokens";
+import { cubicBezier, tween } from "./tween";
 
-// ease-out-quint
-export const EASE_OUT = [0.22, 1, 0.36, 1] as const;
-// ease-in-out for ambient loops
-export const EASE_LOOP = [0.45, 0, 0.55, 1] as const;
 
-export const DURATION = {
-  fast:   0.18,
-  base:   0.28,
-  slow:   0.48,
-  hero:   0.7,
-} as const;
+export { EASE_LOOP, EASE_STANDARD, EASE_EXIT };
+// ease-out alias kept for existing call sites
+export const EASE_OUT = EASE_STANDARD;
+export { DURATION, DrawLine, FadeIn, Reveal, RevealOnScroll, Stagger, StaggerContainer, StaggerItem } from "./css-motion";
 
-const baseEnter: Transition = { duration: DURATION.base, ease: EASE_OUT };
+const loadFeatures = () => import("./dom-features").then((mod) => mod.default);
 
-interface FadeInProps {
-  children: React.ReactNode;
-  delay?: number;
-  duration?: number;
-  yOffset?: number;
-  className?: string;
+/** Loads the animation features once, after first paint; `m` components are inert until then. */
+export function MotionRoot({ children }: { children: React.ReactNode }) {
+  return <LazyMotion features={loadFeatures}>{children}</LazyMotion>;
 }
 
-export function FadeIn({
-  children, delay = 0, duration = DURATION.base, yOffset = 6, className,
-}: FadeInProps) {
-  const reduced = useReducedMotion();
-  if (reduced) return <div className={className}>{children}</div>;
-
-  return (
-    <motion.div
-      className={className}
-      initial={{ opacity: 0, y: yOffset }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration, delay, ease: EASE_OUT }}
-    >
-      {children}
-    </motion.div>
-  );
-}
-
-const staggerContainerVariants: Variants = {
-  hidden: { opacity: 1 },
-  visible: {
-    opacity: 1,
-    transition: { staggerChildren: 0.06, delayChildren: 0.04 },
-  },
-};
-
-const staggerItemVariants: Variants = {
-  hidden: { opacity: 0, y: 10 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: DURATION.base, ease: EASE_OUT },
-  },
-};
-
-export function StaggerContainer({
-  children, className, stagger = 0.06,
-}: {
-  children: React.ReactNode;
-  className?: string;
-  stagger?: number;
-}) {
-  const reduced = useReducedMotion();
-  if (reduced) return <div className={className}>{children}</div>;
-
-  return (
-    <motion.div
-      className={className}
-      initial="hidden"
-      animate="visible"
-      variants={{
-        hidden:  { opacity: 1 },
-        visible: { opacity: 1, transition: { staggerChildren: stagger, delayChildren: 0.04 } },
-      }}
-    >
-      {children}
-    </motion.div>
-  );
-}
-
-export function StaggerItem({
-  children, className,
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
-  const reduced = useReducedMotion();
-  if (reduced) return <div className={className}>{children}</div>;
-
-  return (
-    <motion.div className={className} variants={staggerItemVariants}>
-      {children}
-    </motion.div>
-  );
-}
-
-export function RevealOnScroll({
-  children, delay = 0, className, yOffset = 14,
-}: {
-  children: React.ReactNode;
-  delay?: number;
-  className?: string;
-  yOffset?: number;
-}) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const inView = useInView(ref, { once: true, amount: 0.15 });
-  const reduced = useReducedMotion();
-
-  if (reduced) return <div className={className}>{children}</div>;
-
-  return (
-    <motion.div
-      ref={ref}
-      className={className}
-      initial={{ opacity: 0, y: yOffset }}
-      animate={inView ? { opacity: 1, y: 0 } : { opacity: 0, y: yOffset }}
-      transition={{ duration: DURATION.slow, delay, ease: EASE_OUT }}
-    >
-      {children}
-    </motion.div>
-  );
-}
-
-interface AnimatedNumberProps {
+interface CountUpProps {
   value: number;
   // format the in-flight value for display
   format?: (v: number) => string;
+  // seconds; the spec window is 0.9 to 1.2
   duration?: number;
   className?: string;
 }
 
-export function AnimatedNumber({
+const standard = cubicBezier(...EASE_STANDARD);
+
+/** Counts from the displayed value to `value`; retargets mid-flight; jumps to the end under reduced motion. */
+export function CountUp({
   value,
   format = (v) => v.toLocaleString("en-IN"),
-  duration = 0.8,
+  duration = DURATION.draw,
   className,
-}: AnimatedNumberProps) {
+}: CountUpProps) {
   const reduced = useReducedMotion();
   const [display, setDisplay] = useState(reduced ? value : 0);
-  const motionValue = useMotionValue(reduced ? value : 0);
-  const lastTarget = useRef(value);
+  const shown = useRef(display);
 
   useEffect(() => {
-    if (reduced) {
-      setDisplay(value);
-      return;
-    }
-    const controls = fmAnimate(motionValue, value, {
-      duration,
-      ease: EASE_OUT,
-      onUpdate: (v) => setDisplay(Math.round(v)),
+    if (reduced) return;
+    const from = shown.current;
+    return tween(duration, standard, (p) => {
+      shown.current = from + (value - from) * p;
+      setDisplay(Math.round(shown.current));
     });
-    lastTarget.current = value;
-    return () => controls.stop();
-  }, [value, duration, reduced, motionValue]);
+  }, [value, duration, reduced]);
 
-  return <span className={className}>{format(display)}</span>;
+  return <span className={className}>{format(countUpValue(reduced, value, display))}</span>;
 }
 
-// AmbientGlow: subtle floating gradient for hero backgrounds; two slow drifting layers.
+export const AnimatedNumber = CountUp;
 
-export function AmbientGlow({ className }: { className?: string }) {
-  const reduced = useReducedMotion();
-
-  return (
-    <div className={"pointer-events-none absolute inset-0 overflow-hidden " + (className ?? "")}>
-      <motion.div
-        className="absolute -top-1/3 -left-1/4 h-[140%] w-[60%] rounded-full"
-        style={{
-          background:
-            "radial-gradient(50% 50% at 50% 50%, hsl(var(--brand) / 0.08), transparent 70%)",
-          filter: "blur(40px)",
-        }}
-        animate={reduced ? undefined : { x: [0, 24, 0], y: [0, -18, 0] }}
-        transition={{ duration: 22, repeat: Infinity, ease: EASE_LOOP }}
-      />
-      <motion.div
-        className="absolute -bottom-1/3 -right-1/4 h-[140%] w-[60%] rounded-full"
-        style={{
-          background:
-            "radial-gradient(50% 50% at 50% 50%, hsl(var(--positive) / 0.05), transparent 70%)",
-          filter: "blur(40px)",
-        }}
-        animate={reduced ? undefined : { x: [0, -20, 0], y: [0, 14, 0] }}
-        transition={{ duration: 28, repeat: Infinity, ease: EASE_LOOP, delay: 4 }}
-      />
-    </div>
-  );
+/** Kept for call sites; flat identity draws no ambient gradients. */
+export function AmbientGlow(_: { className?: string }) {
+  return null;
 }
 
-// AnimatedSwitch: fades/slides between content keyed by viewKey.
-
+// AnimatedSwitch: fades between content keyed by viewKey.
 export function AnimatedSwitch({
-  viewKey, children, className,
+  viewKey,
+  children,
+  className,
 }: {
   viewKey: string;
   children: React.ReactNode;
   className?: string;
 }) {
   const reduced = useReducedMotion();
-  if (reduced) return <div className={className}>{children}</div>;
-
   return (
     <AnimatePresence mode="wait" initial={false}>
-      <motion.div
+      <m.div
         key={viewKey}
         className={className}
-        initial={{ opacity: 0, y: 6 }}
+        initial={{ opacity: 0, y: drift(reduced, 6) }}
         animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: -4 }}
-        transition={{ duration: DURATION.fast, ease: EASE_OUT }}
+        exit={{ opacity: 0, y: drift(reduced, -4), transition: { duration: DURATION.fast, ease: EASE_EXIT } }}
+        transition={enterTransition(reduced, DURATION.base)}
       >
         {children}
-      </motion.div>
+      </m.div>
     </AnimatePresence>
   );
 }
 
-export function PulseDot({
-  className,
-  color = "hsl(var(--brand))",
-}: { className?: string; color?: string }) {
+export function PulseDot({ className, color = "hsl(var(--brand))" }: { className?: string; color?: string }) {
   const reduced = useReducedMotion();
   return (
     <span className={"relative inline-flex h-2 w-2 " + (className ?? "")}>
       {!reduced && (
-        <motion.span
+        <m.span
           className="absolute inset-0 rounded-full"
           style={{ backgroundColor: color }}
           animate={{ scale: [1, 2], opacity: [0.55, 0] }}
@@ -256,7 +110,7 @@ export function PulseDot({
   );
 }
 
-// Collapse: height-auto disclosure body; renders or unmounts instantly under reduced motion.
+// Collapse: disclosure body that grows open and closed (height and opacity).
 export function Collapse({
   open,
   children,
@@ -269,28 +123,16 @@ export function Collapse({
   id?: string;
   className?: string;
 }) {
-  const reduced = useReducedMotion();
-  if (reduced) return open ? <div id={id} className={className}>{children}</div> : null;
-
   return (
     <AnimatePresence initial={false}>
       {open && (
-        <motion.div
-          key="collapse"
-          id={id}
-          className={className}
-          style={{ overflow: "hidden" }}
-          initial={{ height: 0, opacity: 0 }}
-          animate={{ height: "auto", opacity: 1 }}
-          exit={{ height: 0, opacity: 0 }}
-          transition={{ duration: DURATION.base, ease: EASE_OUT }}
-        >
+        <Grow key="collapse" id={id} className={className}>
           {children}
-        </motion.div>
+        </Grow>
       )}
     </AnimatePresence>
   );
 }
 
-export { motion, AnimatePresence };
+export { m as motion, AnimatePresence };
 export type { MotionProps };

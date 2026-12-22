@@ -87,6 +87,10 @@ public class TransactionIngestionPipeline {
             category = merchant.category();
             confidence = RULE_CONFIDENCE;
             categorySource = CategorySource.PERSONAL;
+        } else if (row.getCategory() != null) {
+            category = row.getCategory();
+            confidence = FULL_CONFIDENCE;
+            categorySource = CategorySource.USER;
         } else {
             CategorizationService.CategorizationResult result =
                 categorization.categorize(normalizedDesc, categorizationMerchant(merchant, merchantRaw), row.getAmount());

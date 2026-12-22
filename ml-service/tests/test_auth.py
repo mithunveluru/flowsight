@@ -47,3 +47,10 @@ def test_openapi_and_docs_are_not_exposed(make_client):
     client = make_client()
     assert client.get("/openapi.json").status_code == 404
     assert client.get("/docs").status_code == 404
+
+
+def test_oversized_and_unsized_bodies_are_refused_before_they_are_read(registry, make_client):
+    client = make_client({"ML_ECHO_ENABLED": "true"})
+    url = "/v1/capabilities/echo/predict"
+    assert client.post(url, content=b"x", headers={**AUTH, "Content-Length": str(16 * 1024 * 1024)}).status_code == 413
+    assert client.post(url, content=(c for c in [b"{}"]), headers=AUTH).status_code == 411

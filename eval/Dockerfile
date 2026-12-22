@@ -3,10 +3,10 @@
 # so the generated images and OCR output are byte-identical on every machine.
 FROM maven:3.9-eclipse-temurin-17@sha256:1a352420f7aba21f5ad08df31bab55f74c013fb491f1ae8ab1dd7ff9ed698584
 
-ARG UBUNTU_SNAPSHOT=20260901T000000Z
+ARG UBUNTU_SNAPSHOT=20261001T000000Z
 
 RUN apt-get update --snapshot "${UBUNTU_SNAPSHOT}" \
- && apt-get install -y --no-install-recommends \
+ && apt-get install -y --snapshot "${UBUNTU_SNAPSHOT}" --no-install-recommends \
       tesseract-ocr=5.3.4-1build5 \
       tesseract-ocr-eng=1:4.1.0-2 \
       python3=3.12.3-0ubuntu2.1 \

@@ -4,6 +4,7 @@ import com.flowsight.dto.report.GenerateReportRequest;
 import com.flowsight.dto.report.ReportJobResponse;
 import com.flowsight.entity.User;
 import com.flowsight.reports.IntelligenceReportService;
+import com.flowsight.security.RateLimiter;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -17,6 +18,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Duration;
 import java.util.UUID;
 
 @RestController
@@ -24,7 +26,10 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class IntelligenceReportController {
 
+    private static final int REPORTS_PER_HOUR = 20;
+
     private final IntelligenceReportService reportService;
+    private final RateLimiter rateLimiter;
 
     // async job; returns PENDING, client polls for READY
     @PostMapping
@@ -32,6 +37,7 @@ public class IntelligenceReportController {
         @Valid @RequestBody GenerateReportRequest request,
         @AuthenticationPrincipal User user
     ) {
+        rateLimiter.check("report:" + user.getId(), REPORTS_PER_HOUR, Duration.ofHours(1));
         return ResponseEntity.status(HttpStatus.ACCEPTED)
             .body(reportService.createJob(request, user));
     }

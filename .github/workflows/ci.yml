@@ -4,7 +4,6 @@ on:
   push:
     branches: [main, develop]
   pull_request:
-    branches: [main, develop]
 
 jobs:
   backend:
@@ -157,3 +156,50 @@ jobs:
       # offline Tesseract mode; fails when any metric drops below its stored baseline
       - name: Run eval
         run: eval/run.sh
+
+  e2e:
+    name: Browser tests
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_PASSWORD: ci_test_password
+      JWT_SECRET: Y2lfdGVzdF9zZWNyZXRfa2V5X21pbmltdW1fMjU2X2JpdHNfbG9uZ19wbGFjZWhvbGRlcg==
+      # receipts are read by ml-service; the external OCR container is not started
+      RECEIPT_OCR_URL: ""
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install browser and dependencies
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Start the app
+        run: |
+          docker compose up -d --build --wait postgres ml-service
+          docker compose up -d --build --no-deps backend frontend
+          timeout 180 sh -c 'until curl -fs localhost:8080/actuator/health && curl -fs -o /dev/null localhost:3007; do sleep 3; done'
+
+      - name: Browser tests
+        working-directory: frontend
+        run: npx playwright test
+        env:
+          E2E_BASE_URL: http://localhost:3007
+          E2E_ML_CONTAINER: flowsight-ml-service
+
+      - name: Backend log
+        if: failure()
+        run: docker compose logs --tail 200 backend ml-service
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: frontend/test-results

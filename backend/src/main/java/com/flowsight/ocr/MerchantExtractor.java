@@ -58,6 +58,27 @@ public class MerchantExtractor {
             + "|\\b\\d{6}\\b|\\b[A-Z]{2}\\s+\\d{5}(?:-\\d{4})?\\b"
     );
 
+    // address lines that start with a building or road word: "Lot 7, ...", "No. 12 Jalan ...", "Jalan Kapar"
+    private static final Pattern ADDRESS_LINE = Pattern.compile(
+        "^\\W*(?:(?:lot|plot|shop|unit|block|blk|no|h\\.?\\s?no|door\\s+no)\\b\\.?\\s*[A-Z]{0,2}[\\s.-]?\\d"
+            + "|(?:jalan|jln|taman|tmn|kampung|kg|lorong|persiaran|wisma|bandar)\\b)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern DOCUMENT_TITLE = Pattern.compile(
+        "^\\W*(?:(?:simplified|full|retail|sales)\\s+)?(?:tax\\s+invoi\\w+|invoi\\w+|receipt|cash\\s+(?:bill|memo))\\b"
+            + "|\\b(?:qty|quantity)\\b|^\\W*item\\b.*\\btotal\\b|\\bnot\\s+a\\s+receipt\\b", Pattern.CASE_INSENSITIVE);
+    // a company form is strong evidence that the line names the business
+    private static final Pattern COMPANY_FORM = Pattern.compile(
+        "\\b(?:sdn\\.?\\s*bhd|bhd|pvt\\.?|private\\s+limited|ltd|limited|l\\.?l\\.?c|llp|inc)\\b", Pattern.CASE_INSENSITIVE);
+    // weaker: a tagline can hold one too ("Fine Dining Restaurant")
+    private static final Pattern SHOP_WORD = Pattern.compile(
+        "\\b(?:enterprises?|restaurants?|restoran|cafe|stores?|mart|supermarket|hypermarket|pharmacy|bakery|trading)\\b",
+        Pattern.CASE_INSENSITIVE);
+
+    // company forms and shop words on their own rarely name anybody: "RESTAURANT", "SDN BHD"
+    private static final Set<String> GENERIC = Set.of(
+        "sdn", "bhd", "pvt", "ltd", "limited", "llc", "llp", "inc", "co", "enterprise", "enterprises", "restaurant",
+        "restaurants", "restoran", "cafe", "store", "stores", "mart", "supermarket", "hypermarket", "pharmacy",
+        "bakery", "trading");
+
     // structured noise: GST/phone/email/URL
     private static final Pattern NOISE_PATTERN = Pattern.compile(
         "GSTIN|GTIN|\\bGST\\b|\\bCIN\\b|\\bPAN\\b|\\bTIN\\b|\\bEIN\\b|\\bTRN\\b|" +
@@ -77,8 +98,11 @@ public class MerchantExtractor {
 
     private static final Pattern STORE_NUMBER_SUFFIX = Pattern.compile(
         "\\s*(?:\\b(?:store|str|branch)\\s*)?(?:#|\\bno\\.?\\s*)\\s*\\d+\\s*$", Pattern.CASE_INSENSITIVE);
+    // "ABC SDN BHD (1070687-M)"
+    private static final Pattern REGISTRATION_SUFFIX = Pattern.compile(
+        "\\s*\\(\\s*[A-Z]{0,3}\\d{5,}\\s*-?\\s*[A-Z]?\\s*\\)?\\s*$", Pattern.CASE_INSENSITIVE);
     private static final Pattern LEGAL_SUFFIX = Pattern.compile(
-        "(?:[\\s,]+(?:pvt\\.?|private|ltd\\.?|limited|llc|l\\.l\\.c\\.?|inc\\.?|co\\.|corp\\.?|llp|fze|fzco|plc|est\\.?))+\\s*$",
+        "(?:[\\s,]+(?:pvt\\.?|private|ltd\\.?|limited|llc|l\\.l\\.c\\.?|inc\\.?|co\\.|corp\\.?|llp|fze|fzco|plc|est\\.?|\\(?m\\)?\\s+sdn|sdn\\.?|bhd\\.?|s/b))+\\s*$",
         Pattern.CASE_INSENSITIVE);
 
     // alias table, longest-pattern-first so partial matches don't shadow full ones
@@ -206,6 +230,16 @@ public class MerchantExtractor {
             score += 0.15;
         }
 
+        if (COMPANY_FORM.matcher(text).find()) {
+            score += 0.20;
+        } else if (SHOP_WORD.matcher(text).find()) {
+            score += 0.10;
+        }
+
+        // a logo read as a few stray letters
+        long letters = text.chars().filter(Character::isLetter).count();
+        if (letters < 4 && line.getConfidence() < 0.85) return 0.0;
+
         // capitalisation
         if (isAllCaps(text)) {
             score += 0.20;
@@ -224,12 +258,14 @@ public class MerchantExtractor {
         }
 
         // letter density
-        long letters = text.chars().filter(Character::isLetter).count();
         if ((double) letters / len >= 0.75) {
             score += 0.05;
         }
 
-        return score;
+        // on real receipts a line read below this names the merchant one time in six: ask instead
+        if (line.getConfidence() < 0.6) score *= 0.6;
+
+        return GENERIC.containsAll(ReceiptLabels.tokens(text)) ? score / 2 : score;
     }
 
     boolean isExcluded(String text) {
@@ -250,6 +286,8 @@ public class MerchantExtractor {
         if (STREET_ADDRESS.matcher(text).find()) return true;
         if (STREET_WORD.matcher(text).find()) return true;
         if (PLACE.matcher(text).find()) return true;
+        if (ADDRESS_LINE.matcher(text).find()) return true;
+        if (DOCUMENT_TITLE.matcher(text).find()) return true;
         if (NOISE_PATTERN.matcher(text).find()) return true;
 
         List<String> words = ReceiptLabels.tokens(text).stream().filter(w -> w.length() > 1 || w.equals("a")).toList();
@@ -275,6 +313,8 @@ public class MerchantExtractor {
         }
 
         result = STORE_NUMBER_SUFFIX.matcher(result).replaceAll("").trim();
+        String withoutNumber = REGISTRATION_SUFFIX.matcher(result).replaceAll("").trim();
+        if (!withoutNumber.isEmpty()) result = withoutNumber;
         String withoutLegal = LEGAL_SUFFIX.matcher(result).replaceAll("").trim();
         if (!withoutLegal.isEmpty()) result = withoutLegal;
 

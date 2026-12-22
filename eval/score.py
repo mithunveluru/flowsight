@@ -4,6 +4,10 @@
   score.py receipts       --suite S --truth T --pred P [--private-truth T2] --baseline B [--update-baseline]
   score.py categorization --suite S --cases C --pred P --baseline B [--update-baseline]
   score.py merchants      --suite S --cases C --pred P --baseline B [--update-baseline]
+  score.py recurring      --suite S --cases C --pred P --baseline B [--update-baseline]
+  score.py validator      --suite S --cases C --pred P --baseline B [--update-baseline]
+  score.py intents        --suite S --cases C --pred P --baseline B [--update-baseline]
+  score.py forecast       --suite S --histories H --pred P --baseline B [--reference R] [--update-baseline]
 
 Exit status: 0 ok, 1 regression against the baseline, 2 baseline missing or stale.
 """
@@ -13,6 +17,7 @@ import hashlib
 import json
 import sys
 from collections import Counter, defaultdict
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
@@ -32,6 +37,17 @@ DEFAULT_TOLERANCE = {
     "categorization-personal": {"overall": 0.01, "slice_items": 1},
     "categorization-personal-repeat": {"overall": 0.01, "slice_items": 1},
     "merchants": {"overall": 0.01, "slice_items": 1},
+    "recurring-rules": {"overall": 0.01, "slice_items": 1},
+    "recurring-model": {"overall": 0.01, "slice_items": 1},
+    # both are pure functions of committed inputs: any change is a real change
+    "insights-validator": {"overall": 0.0, "slice_items": 0},
+    "assistant-intents": {"overall": 0.0, "slice_items": 0},
+    # forecasts are deterministic; slices are gated on an absolute drop, not a case count
+    "forecast-current": {"overall": 0.005, "slice": 0.01},
+    "budget-pace-current": {"overall": 0.005, "slice": 0.01},
+    "forecast": {"overall": 0.005, "slice": 0.01},
+    "forecast-ml": {"overall": 0.005, "slice": 0.01},
+    "budget-pace": {"overall": 0.005, "slice": 0.01},
 }
 
 
@@ -260,6 +276,333 @@ def cmd_merchants(args):
     return finish(args, current)
 
 
+RECURRING_SUITES = {
+    "recurring-rules": "RecurringDetectionService and LeakDetectionService rules (the fallback)",
+    "recurring-model": "recurring-scorer model with the model-path leak detectors",
+}
+RECURRING_METRICS = ("group_precision", "group_recall", "group_f1", "period_accuracy", "next_within_3d",
+                     "irregular_fp_rate", "creep_precision", "creep_recall", "creep_f1", "dup_precision",
+                     "dup_recall", "overlap_precision", "overlap_recall", "drain_precision", "drain_recall")
+OVERLAP_CATEGORIES = {"SUBSCRIPTIONS", "ENTERTAINMENT", "EDUCATION"}
+SHOWN_CONFIDENCE = 0.5  # the Subscriptions page lists POSSIBLE-tier patterns separately
+
+
+def ratio(num, den):
+    return round(num / den, 4) if den else None
+
+
+def overlap_truth(groups):
+    """The leak's definition applied to the truth: recurring subscriptions sharing the category
+    with the most of them (at least two)."""
+    by_category = defaultdict(list)
+    for g in groups:
+        if g["recurring"] and g["count"] >= 2 and g["category"] in OVERLAP_CATEGORIES:
+            by_category[g["category"]].append(g["id"])
+    best = sorted(by_category.items(), key=lambda kv: (-len(kv[1]), kv[0]))
+    return set(best[0][1]) if best and len(best[0][1]) >= 2 else set()
+
+
+def score_recurring_user(case, pred):
+    groups = case["groups"]
+    owner = {}
+    for key, idx in pred["keys"].items():
+        owner[key] = Counter(case["tx"][i][1] for i in idx).most_common(1)[0][0]
+
+    out = Counter()
+    matched, shown, flagged = {}, set(), set()
+    for p in pred["patterns"]:
+        g = owner.get(p["key"])
+        flagged.add(g)
+        hit = g is not None and groups[g]["recurring"] and g not in matched
+        out["pred"] += 1
+        out["tp"] += hit
+        conf = p.get("confidence")
+        is_shown = conf is not None and float(conf) >= SHOWN_CONFIDENCE
+        out["shown_pred"] += is_shown
+        if hit:
+            matched[g] = p
+            if is_shown:
+                shown.add(g)
+    detail = []
+    for g in groups:
+        if g["recurring"] and g["count"] >= 2:
+            out["true"] += 1
+            out["shown_tp"] += g["id"] in shown
+            detail.append(("recurring", g, g["id"] in matched))
+        elif not g["recurring"] and g["count"] >= 2:
+            detail.append(("negative", g, g["id"] in flagged))
+        if g.get("frequent_irregular"):
+            out["irregular"] += 1
+            out["irregular_fp"] += g["id"] in flagged
+    for g, p in matched.items():
+        truth = groups[g]
+        out["period_ok"] += p["period"] == truth["period"]
+        if truth["next_date"] and p.get("next"):
+            out["next_n"] += 1
+            err = abs((date.fromisoformat(p["next"]) - date.fromisoformat(truth["next_date"])).days)
+            out["next_abs"] += err
+            out["next_3d"] += err <= 3
+            if p.get("low") and p.get("high"):
+                out["interval_n"] += 1
+                out["interval_hit"] += p["low"] <= truth["next_date"] <= p["high"]
+                out["interval_width"] += (date.fromisoformat(p["high"]) - date.fromisoformat(p["low"])).days
+
+    def leak(kind, is_true, truth_ids):
+        flagged = {owner[k] for k in pred["leaks"].get(kind, []) if k in owner}
+        out[f"{kind}_pred"] += len(flagged)
+        out[f"{kind}_tp"] += sum(1 for g in flagged if is_true(g))
+        out[f"{kind}_true"] += len(truth_ids)
+        out[f"{kind}_hit"] += len(flagged & truth_ids)
+
+    leak("creep", lambda g: groups[g]["creep"] is not None, {g["id"] for g in groups if g["creep"]})
+    leak("duplicate", lambda g: groups[g]["series"] > 1, {g["id"] for g in groups if g["series"] > 1})
+    overlap = overlap_truth(groups)
+    leak("overlap", lambda g: g in overlap, overlap)
+    leak("drain", lambda g: groups[g]["drain"], {g["id"] for g in groups if g["drain"]})
+    return out, detail
+
+
+def recurring_metrics(c):
+    p, r = ratio(c["tp"], c["pred"]), ratio(c["tp"], c["true"])
+    m = {"group_precision": p, "group_recall": r,
+         "group_f1": round(2 * p * r / (p + r), 4) if p and r else 0.0,
+         "period_accuracy": ratio(c["period_ok"], c["tp"]), "next_within_3d": ratio(c["next_3d"], c["next_n"]),
+         "irregular_fp_rate": ratio(c["irregular_fp"], c["irregular"])}
+    for kind, name in (("creep", "creep"), ("duplicate", "dup"), ("overlap", "overlap"), ("drain", "drain")):
+        m[f"{name}_precision"] = ratio(c[f"{kind}_tp"], c[f"{kind}_pred"])
+        m[f"{name}_recall"] = ratio(c[f"{kind}_hit"], c[f"{kind}_true"])
+    cp, cr = m["creep_precision"], m["creep_recall"]
+    m["creep_f1"] = round(2 * cp * cr / (cp + cr), 4) if cp and cr else 0.0
+    return m
+
+
+def cmd_recurring(args):
+    cases = read_jsonl(args.cases)
+    preds = {p["user"]: p for p in read_jsonl(args.pred)}
+    total = Counter()
+    by_slice = defaultdict(Counter)
+    kinds = defaultdict(lambda: [0, 0])
+    for case in cases:
+        counts, detail = score_recurring_user(case, preds[case["user"]])
+        total += counts
+        by_slice[f"region={case['region']}"] += counts
+        by_slice["history=" + ("short" if case["months"] <= 6 else "long")] += counts
+        for role, g, hit in detail:
+            kinds[(role, g["kind"])][0] += 1
+            kinds[(role, g["kind"])][1] += hit
+
+    metrics = recurring_metrics(total)
+    slices = {}
+    for name, c in sorted(by_slice.items()):
+        sm = recurring_metrics(c)
+        slices[name] = {"n": c["true"], "group_precision": sm["group_precision"], "group_recall": sm["group_recall"],
+                        "group_f1": sm["group_f1"], "creep_recall": sm["creep_recall"]}
+    for (role, kind), (n, hit) in sorted(kinds.items()):
+        slices[f"{role}={kind}"] = {"n": n, ("recall" if role == "recurring" else "fp_rate"): ratio(hit, n)}
+    info = {"users": len(cases), "true_groups": total["true"], "stored_patterns": total["pred"],
+            "shown_precision": ratio(total["shown_tp"], total["shown_pred"]),
+            "shown_recall": ratio(total["shown_tp"], total["true"]),
+            "next_mae_days": ratio(total["next_abs"], total["next_n"]),
+            "next_interval_coverage": ratio(total["interval_hit"], total["interval_n"]),
+            "next_interval_width_days": ratio(total["interval_width"], total["interval_n"]),
+            "creep_true": total["creep_true"], "duplicate_true": total["duplicate_true"],
+            "overlap_true": total["overlap_true"], "drain_true": total["drain_true"]}
+    current = {"suite": args.suite, "truth_sha256": sha256(args.cases), "count": len(cases), "metrics": metrics,
+               "slices": slices, "slice_gated": ["group_precision", "group_recall", "recall", "fp_rate"],
+               "info": info}
+
+    print(f"\n== {args.suite}: {RECURRING_SUITES[args.suite]} ==")
+    print(format_table([{"set": "all", "n": total["true"], **metrics}],
+                       ["set", "n", "group_precision", "group_recall", "group_f1", "period_accuracy",
+                        "next_within_3d", "irregular_fp_rate"]))
+    print(format_table([{"leak": k, "true": total[f"{t}_true"], "precision": metrics[f"{k}_precision"],
+                         "recall": metrics[f"{k}_recall"]}
+                        for k, t in (("creep", "creep"), ("dup", "duplicate"), ("overlap", "overlap"),
+                                     ("drain", "drain"))], ["leak", "true", "precision", "recall"]))
+    print(format_table([{"slice": k, **v} for k, v in slices.items() if "group_f1" in v],
+                       ["slice", "n", "group_precision", "group_recall", "group_f1", "creep_recall"]))
+    print(format_table([{"slice": k, **v} for k, v in slices.items() if "group_f1" not in v],
+                       ["slice", "n", "recall", "fp_rate"]))
+    print(format_table([info], [k for k in info if k not in ("users",)]))
+    return finish(args, current)
+
+
+# ---------------------------------------------------------------- insights
+
+REFUSALS = {"WRITE_REQUEST", "OTHER_USERS", "UNSUPPORTED"}
+
+
+def score_validator(cases, preds):
+    """accuracy over all cases; false_accept = invented values let through; false_reject = grounded text refused."""
+    rows = []
+    for c in cases:
+        accepted = bool(preds.get(c["id"], {}).get("grounded", False))
+        rows.append({"variant": c["variant"], "expected": c["expected"], "correct": accepted == (c["expected"] == "accept"),
+                     "accepted": accepted})
+    rejects = [r for r in rows if r["expected"] == "reject"]
+    accepts = [r for r in rows if r["expected"] == "accept"]
+    metrics = {"accuracy": rate(r["correct"] for r in rows),
+               "false_accept_rate": rate(r["accepted"] for r in rejects),
+               "false_reject_rate": rate(not r["accepted"] for r in accepts)}
+    by_variant = defaultdict(list)
+    for r in rows:
+        by_variant[f"variant={r['variant']}"].append(r)
+    slices = {k: {"n": len(v), "accuracy": rate(r["correct"] for r in v)} for k, v in sorted(by_variant.items())}
+    return metrics, slices
+
+
+def score_intents(cases, preds):
+    rows = []
+    for c in cases:
+        p = preds.get(c["id"], {})
+        rows.append({"intent": c["intent"], "intent_ok": p.get("intent") == c["intent"],
+                     "period_ok": p.get("period") == c["period"],
+                     "category_ok": (p.get("category") or "") == (c["category"] or ""),
+                     "refused": p.get("intent") in REFUSALS})
+    refusals = [r for r in rows if r["intent"] in REFUSALS]
+    answerable = [r for r in rows if r["intent"] not in REFUSALS]
+    metrics = {"intent_accuracy": rate(r["intent_ok"] for r in rows),
+               "period_accuracy": rate(r["period_ok"] for r in rows),
+               "category_accuracy": rate(r["category_ok"] for r in rows),
+               "refusal_recall": rate(r["refused"] for r in refusals),
+               "answerable_recall": rate(not r["refused"] for r in answerable)}
+    by_intent = defaultdict(list)
+    for r in rows:
+        by_intent[f"intent={r['intent']}"].append(r)
+    slices = {k: {"n": len(v), "intent_accuracy": rate(r["intent_ok"] for r in v)} for k, v in sorted(by_intent.items())}
+    return metrics, slices
+
+
+def cmd_validator(args):
+    cases = read_jsonl(args.cases)
+    preds = {p["id"]: p for p in read_jsonl(args.pred)}
+    metrics, slices = score_validator(cases, preds)
+    current = {"suite": args.suite, "truth_sha256": sha256(args.cases), "count": len(cases), "metrics": metrics,
+               "slices": slices, "slice_gated": ["accuracy"], "info": {"n": len(cases)}}
+    print(f"\n== {args.suite}: GroundingValidator on seeded grounded / invented-number sentences ==")
+    print(format_table([{"set": "all", "n": len(cases), **metrics}], ["set", "n", *metrics]))
+    print(format_table([{"slice": k, **v} for k, v in slices.items()], ["slice", "n", "accuracy"]))
+    return finish(args, current)
+
+
+def cmd_intents(args):
+    cases = read_csv(args.cases)
+    preds = {p["id"]: p for p in read_jsonl(args.pred)}
+    metrics, slices = score_intents(cases, preds)
+    current = {"suite": args.suite, "truth_sha256": sha256(args.cases), "count": len(cases), "metrics": metrics,
+               "slices": slices, "slice_gated": ["intent_accuracy"], "info": {"n": len(cases)}}
+    print(f"\n== {args.suite}: IntentMatcher (the assistant's no-LLM path) ==")
+    print(format_table([{"set": "all", "n": len(cases), **metrics}], ["set", "n", *metrics]))
+    print(format_table([{"slice": k, **v} for k, v in slices.items()], ["slice", "n", "intent_accuracy"]))
+# ---------------------------------------------------------------- forecasts
+
+FORECAST_SUITES = {
+    "forecast-current": "flat mean of the last three trend points (current month included), as AnalyticsService shipped",
+    "budget-pace-current": "linear month-end pace spend * days / elapsed, as BudgetService shipped",
+    "forecast": "CashFlowForecaster, the in-app path (backtest-selected method, calibrated intervals)",
+    "forecast-ml": "ml-service forecaster model (app/forecaster/model.py) on the same origins",
+    "budget-pace": "BudgetPace: spent so far plus the forecast's share of the month still ahead",
+}
+FORECAST_METRICS = ("wape", "mape", "net_smae", "cov80_gap", "cov95_gap")
+
+
+def history_bucket(n):
+    return "history=0" if n == 0 else "history=1-3" if n <= 3 else "history=4-11" if n <= 11 else "history=12+"
+
+
+def monthly_actuals(histories):
+    """{user: {"YYYY-MM": {series: total}}} with income, spend, net and cat:<CATEGORY>."""
+    out = {}
+    for h in histories:
+        months = defaultdict(lambda: defaultdict(float))
+        for d, typ, cat, amount in h["tx"]:
+            m = months[d[:7]]
+            if typ == "CREDIT":
+                m["income"] += float(amount)
+            else:
+                m["spend"] += float(amount)
+                m["cat:" + cat] += float(amount)
+        for m in months.values():
+            m["net"] = m["income"] - m["spend"]
+        out[h["user"]] = months
+    return out
+
+
+def forecast_rows(histories, preds):
+    actuals = monthly_actuals(histories)
+    tags = {h["user"]: h["tags"] for h in histories}
+    rows = []
+    for p in preds:
+        month = actuals[p["user"]].get(p["target"], {})
+        row = {k: (float(v) if isinstance(v, Decimal) else v) for k, v in p.items()}
+        row.update(actual=month.get(p["series"], 0.0), income=month.get("income", 0.0),
+                   spend=month.get("spend", 0.0), tags=tags[p["user"]])
+        rows.append(row)
+    return rows
+
+
+def forecast_metrics(rows):
+    positive = [r for r in rows if r["series"] != "net"]
+    totals = [r for r in rows if r["series"] in ("income", "spend") and r["actual"] > 0]
+    net = [r for r in rows if r["series"] == "net"]
+    ranged = [r for r in rows if r.get("lo80") is not None]
+
+    def share(rs, lo, hi):
+        return round(sum(r[lo] <= r["actual"] <= r[hi] for r in rs) / len(rs), 4) if rs else None
+
+    abs_err = sum(abs(r["actual"] - r["point"]) for r in positive)
+    out = {
+        "wape": round(abs_err / sum(abs(r["actual"]) for r in positive), 4) if positive else None,
+        "mape": round(sum(abs(r["actual"] - r["point"]) / r["actual"] for r in totals) / len(totals), 4) if totals else None,
+        "net_smae": round(sum(abs(r["actual"] - r["point"]) for r in net) / sum(r["income"] + r["spend"] for r in net), 4)
+        if net and sum(r["income"] + r["spend"] for r in net) > 0 else None,
+        "cov80": share(ranged, "lo80", "hi80"),
+        "cov95": share(ranged, "lo95", "hi95"),
+    }
+    out["cov80_gap"] = round(abs(out["cov80"] - 0.80), 4) if out["cov80"] is not None else None
+    out["cov95_gap"] = round(abs(out["cov95"] - 0.95), 4) if out["cov95"] is not None else None
+    return out
+
+
+def forecast_slices(row):
+    kind = "category" if row["series"].startswith("cat:") else row["series"]
+    keys = [history_bucket(row["n"]), f"series={kind}", f"h={row['h']}"]
+    return keys + [f"tag={t}" for t in row["tags"] if t in ("seasonal", "shock", "volatile", "drift")]
+
+
+def cmd_forecast(args):
+    histories = [json.loads(line) for line in open(args.histories, encoding="utf-8") if line.strip()]
+    rows = forecast_rows(histories, read_jsonl(args.pred))
+    metrics = forecast_metrics(rows)
+    groups = defaultdict(list)
+    for r in rows:
+        for key in forecast_slices(r):
+            groups[key].append(r)
+    slices = {k: {"n": len(v), **forecast_metrics(v)} for k, v in sorted(groups.items())}
+    info = {"n": len(rows), "users": len(histories), "origins": len({(r["user"], r["origin"]) for r in rows}),
+            "cov80": metrics.pop("cov80"), "cov95": metrics.pop("cov95"),
+            "methods": dict(sorted(Counter(r.get("method", "n/a") for r in rows).items()))}
+    current = {"suite": args.suite, "truth_sha256": sha256(args.histories), "count": len(rows), "metrics": metrics,
+               "slices": slices, "slice_gated": ["wape", "net_smae", "cov80_gap"], "info": info}
+
+    columns = ["set", "n", "wape", "mape", "net_smae", "cov80", "cov95"]
+    table = [{"set": "all", "n": len(rows), **metrics, "cov80": info["cov80"], "cov95": info["cov95"]}]
+    table += [{"set": k, **v} for k, v in slices.items()]
+    print(f"\n== {args.suite}: {FORECAST_SUITES[args.suite]} ==")
+    print(f"{info['users']} users, {info['origins']} origins; methods {info['methods']}")
+    print(format_table(table, columns))
+    if args.reference and Path(args.reference).exists():
+        ref = json.loads(Path(args.reference).read_text())
+        print(f"against {ref['suite']}:")
+        rows_ref = [{"set": "all", **{f"{m}": metrics.get(m) for m in ("wape", "mape", "net_smae")},
+                     **{f"ref_{m}": ref["metrics"].get(m) for m in ("wape", "mape", "net_smae")}}]
+        rows_ref += [{"set": k, **{m: v.get(m) for m in ("wape", "mape", "net_smae")},
+                      **{f"ref_{m}": ref["slices"].get(k, {}).get(m) for m in ("wape", "mape", "net_smae")}}
+                     for k, v in slices.items()]
+        print(format_table(rows_ref, ["set", "wape", "ref_wape", "mape", "ref_mape", "net_smae", "ref_net_smae"]))
+    return finish(args, current)
+
+
 # ---------------------------------------------------------------- baseline gate
 
 def finish(args, current):
@@ -305,7 +648,7 @@ def main(argv=None):
     m.add_argument("--private", required=True)
     m.add_argument("--out", required=True)
     m.add_argument("--synthetic-only", action="store_true")
-    for name in ("receipts", "categorization", "merchants"):
+    for name in ("receipts", "categorization", "merchants", "recurring", "validator", "intents", "forecast"):
         p = sub.add_parser(name)
         p.add_argument("--suite", required=True, choices=sorted(DEFAULT_TOLERANCE))
         p.add_argument("--pred", required=True)
@@ -314,11 +657,15 @@ def main(argv=None):
         if name == "receipts":
             p.add_argument("--truth", required=True)
             p.add_argument("--private-truth")
+        elif name == "forecast":
+            p.add_argument("--histories", required=True)
+            p.add_argument("--reference")
         else:
             p.add_argument("--cases", required=True)
     args = ap.parse_args(argv)
     return {"manifest": cmd_manifest, "receipts": cmd_receipts, "categorization": cmd_categorization,
-            "merchants": cmd_merchants}[args.cmd](args)
+            "merchants": cmd_merchants, "recurring": cmd_recurring, "validator": cmd_validator,
+            "intents": cmd_intents, "forecast": cmd_forecast}[args.cmd](args)
 
 
 if __name__ == "__main__":

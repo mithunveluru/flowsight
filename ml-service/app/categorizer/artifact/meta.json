@@ -1,74 +1,62 @@
 {
   "features": "merchant words, description words and word pairs, character 2-5-grams of both, direction",
   "libraries": {
-    "numpy": "2.5.4",
+    "numpy": "2.2.6",
     "scikit-learn": "1.9.1"
   },
-  "model": "sublinear tf-idf (min_df=2) + multinomial logistic regression (saga), C=8.0, softmax temperature 0.8542",
+  "model": "sublinear tf-idf (min_df=3) + multinomial logistic regression (lbfgs), C=8.0, softmax temperature 1.0436, rows that are not place names weighted 2.0",
   "training_data": {
-    "merchant_groups": 2322,
+    "merchant_groups": 30629,
     "per_category": {
-      "EDUCATION": 952,
-      "ENTERTAINMENT": 1128,
-      "FINANCE": 1248,
-      "FOOD_DINING": 1272,
-      "GROCERIES": 1007,
-      "HEALTHCARE": 976,
+      "EDUCATION": 3787,
+      "ENTERTAINMENT": 3360,
+      "FINANCE": 3510,
+      "FOOD_DINING": 4867,
+      "GROCERIES": 3795,
+      "HEALTHCARE": 4576,
       "INCOME": 816,
-      "OTHER": 962,
-      "SHOPPING": 1196,
-      "SUBSCRIPTIONS": 1512,
-      "TRANSFER": 739,
-      "TRANSPORTATION": 1008,
-      "TRAVEL": 1080,
-      "UTILITIES": 936
+      "OTHER": 4559,
+      "SHOPPING": 4802,
+      "SUBSCRIPTIONS": 4096,
+      "TRANSFER": 844,
+      "TRANSPORTATION": 2605,
+      "TRAVEL": 4897,
+      "UTILITIES": 1699
     },
     "per_region": {
-      "AE": 3366,
-      "IN": 4030,
-      "SA": 3358,
-      "US": 4078
+      "AE": 10424,
+      "IN": 13926,
+      "SA": 9320,
+      "US": 14543
     },
-    "rows": 14832,
+    "rows": 48213,
     "seed": 7,
-    "sha256": "59436645a5134d6d274a6e49c2dcdb632174f6701a80e20ac6d1a091c8681666",
-    "source": "synthetic corpus (app/categorizer/corpus.py)"
+    "sha256": "b4c7adf41fcc7551250c4d3537e289774e1c3249a7d90f30f7010fe8bb1849d6",
+    "source": "synthetic descriptors and Overture Maps business names (app/categorizer/corpus.py)"
   },
   "validation": {
     "before_temperature": {
-      "accuracy": 0.6671,
-      "ece": 0.0394,
-      "macro_f1": 0.6859,
-      "nll": 1.0678
+      "accuracy": 0.7236,
+      "ece": 0.0131,
+      "macro_f1": 0.7401,
+      "nll": 0.9185
     },
     "c_grid": {
-      "2.0": {
-        "accuracy": 0.6657,
-        "ece": 0.0212,
-        "macro_f1": 0.6856,
-        "nll": 1.0614
-      },
-      "32.0": {
-        "accuracy": 0.6655,
-        "ece": 0.0275,
-        "macro_f1": 0.6832,
-        "nll": 1.0622
-      },
       "8.0": {
-        "accuracy": 0.6671,
-        "ece": 0.025,
-        "macro_f1": 0.6859,
-        "nll": 1.0549
+        "accuracy": 0.7236,
+        "ece": 0.0168,
+        "macro_f1": 0.7401,
+        "nll": 0.9176
       }
     },
     "chosen": {
-      "accuracy": 0.6671,
-      "ece": 0.025,
-      "macro_f1": 0.6859,
-      "nll": 1.0549
+      "accuracy": 0.7236,
+      "ece": 0.0168,
+      "macro_f1": 0.7401,
+      "nll": 0.9176
     },
-    "method": "GroupKFold(5) over merchants on the synthetic corpus"
+    "method": "GroupKFold(5) over merchants on the training corpus"
   },
-  "version": "tfidf-lr-1",
-  "vocabulary_size": 32451
+  "version": "tfidf-lr-2",
+  "vocabulary_size": 72863
 }

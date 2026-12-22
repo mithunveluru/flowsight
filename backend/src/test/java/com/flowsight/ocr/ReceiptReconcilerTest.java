@@ -148,4 +148,24 @@ class ReceiptReconcilerTest {
         assertThat(ReceiptReconciler.tolerance(0)).isEqualByComparingTo("0.00");
         assertThat(ReceiptReconciler.tolerance(2)).isEqualByComparingTo("0.02");
     }
+
+    @Test
+    void quantityRowsAndTaxTablesDoNotPassForTheTotal() {
+        ReceiptTextParser.Parsed p = pass("SYARIKAT MAJU SDN BHD", "Nasi Lemak 21.00", "Teh Ais 1.26", "03/04/2018",
+            "Total Qty 5", "Total RM22.26", "GST Summary", "Total 21.00 1.26");
+
+        assertThat(reconcile(p).value()).isEqualByComparingTo("22.26");
+        assertThat(p.currency().code()).isEqualTo("MYR");
+        assertThat(p.date().date()).isEqualTo(java.time.LocalDate.of(2018, 4, 3));
+        // a receipt that prints no decimals keeps its whole-number total
+        assertThat(reconcile(pass("TEA STALL", "Total 45")).value()).isEqualByComparingTo("45");
+    }
+
+    @Test
+    void theRoundedBillWinsAndALostDecimalPointIsRecovered() {
+        assertThat(reconcile(pass("KEDAI ABC", "Total (Inclusive of GST) 23.79", "Rounding Adj 0.01", "Total 23.80")).value())
+            .isEqualByComparingTo("23.80");
+        assertThat(reconcile(pass("KEDAI ABC", "Buku 6570", "TOTAL 6570", "CASH 6570"),
+            pass("KEDAI ABC", "Buku 6570", "TOTAL 65.70", "CASH 6570")).value()).isEqualByComparingTo("65.70");
+    }
 }

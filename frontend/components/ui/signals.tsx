@@ -55,7 +55,7 @@ export function ConfidenceBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium",
+        "inline-flex items-center gap-1.5 rounded-sm px-2 py-0.5 text-2xs font-medium",
         className
       )}
       style={{ backgroundColor: `hsl(${soft})`, color: `hsl(${fg})` }}
@@ -66,7 +66,7 @@ export function ConfidenceBadge({
   );
 }
 
-// StatusMarker: calm alternative to a status pill (dot + uppercase label).
+// StatusMarker: calm alternative to a status pill (dot + label).
 export function StatusMarker({
   label,
   color,
@@ -79,7 +79,7 @@ export function StatusMarker({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 whitespace-nowrap text-[11px] font-semibold uppercase tracking-wide",
+        "inline-flex items-center gap-1.5 whitespace-nowrap text-2xs font-medium",
         className
       )}
       style={color ? { color } : undefined}
@@ -90,7 +90,7 @@ export function StatusMarker({
   );
 }
 
-// SignalCard: container for a single inferred finding, with a left severity rail.
+// SignalCard: container for a single inferred finding; severity shows as the dot and a spoken label.
 export function SignalCard({
   severity = "LOW",
   icon,
@@ -114,21 +114,15 @@ export function SignalCard({
   return (
     <div
       className={cn(
-        "relative overflow-hidden rounded-xl pl-5 pr-5 py-5",
+        "rounded-md p-5",
         interactive ? "card-tactile" : "card-refined",
         className
       )}
     >
-      {/* Severity rail */}
-      <span
-        aria-hidden="true"
-        className="absolute inset-y-0 left-0 w-[3px]"
-        style={{ background: `hsl(${fg})`, opacity: 0.9 }}
-      />
       <div className="flex items-start gap-3.5">
         {icon && (
           <span
-            className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
+            className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md"
             style={{ backgroundColor: `hsl(${soft})`, color: `hsl(${fg})` }}
           >
             {icon}
@@ -137,8 +131,9 @@ export function SignalCard({
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-2 min-w-0">
-              <p className="text-sm font-semibold text-foreground leading-snug">{title}</p>
+              <p className="text-sm font-medium text-foreground leading-snug">{title}</p>
               <SignalDot severity={severity} className="mt-px" />
+              <span className="sr-only">{SEVERITY_TOKEN[severity].label}</span>
             </div>
             {metric && <div className="shrink-0 text-right">{metric}</div>}
           </div>
@@ -165,8 +160,8 @@ export function InsightCallout({
   return (
     <div
       className={cn(
-        "flex items-start gap-2 rounded-lg px-3 py-2.5 text-xs leading-relaxed",
-        tinted ? "text-foreground" : "bg-muted/50 text-foreground",
+        "flex items-start gap-2 rounded-md px-3 py-2.5 text-xs leading-relaxed",
+        tinted ? "text-foreground" : "bg-muted text-foreground",
         className
       )}
       style={tinted ? { backgroundColor: "hsl(var(--signal-soft))" } : undefined}
@@ -186,7 +181,7 @@ export function InsightCallout({
 export function EvidenceChips({ items, className }: { items: string[]; className?: string }) {
   if (!items.length) return null;
   return (
-    <div className={cn("flex flex-wrap items-center gap-y-1 text-[11px] text-muted-foreground", className)}>
+    <div className={cn("flex flex-wrap items-center gap-y-1 text-2xs text-muted-foreground", className)}>
       {items.map((e, i) => (
         <span key={i} className="inline-flex items-center">
           {i > 0 && <span className="mx-1.5 text-muted-foreground/40">·</span>}
@@ -232,14 +227,14 @@ export function ForecastCell({
 }) {
   return (
     <div className="px-5 py-3.5" style={{ borderColor: "hsl(var(--border))" }}>
-      <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{label}</p>
+      <p className="text-2xs font-medium text-muted-foreground">{label}</p>
       <p
-        className="mt-1 text-base font-semibold tabular-nums"
+        className="mt-1 text-base font-medium tabular-nums"
         style={accent ? { color: "hsl(var(--signal))" } : { color: "hsl(var(--foreground))" }}
       >
         {value}
       </p>
-      {hint && <p className="mt-0.5 text-[10px] text-muted-foreground">{hint}</p>}
+      {hint && <p className="mt-0.5 text-2xs text-muted-foreground">{hint}</p>}
     </div>
   );
 }
@@ -262,7 +257,7 @@ export function SignalSectionHeader({
     <div className={cn("section-header items-center", className)}>
       <div className="flex items-center gap-2 min-w-0">
         {icon && <span style={{ color: "hsl(var(--signal))" }}>{icon}</span>}
-        <p className="text-sm font-semibold text-foreground">{title}</p>
+        <p className="text-sm font-medium text-foreground">{title}</p>
         {subtitle && <span className="truncate text-xs text-muted-foreground">· {subtitle}</span>}
       </div>
       {action}
@@ -341,13 +336,13 @@ export function SourceTag({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-border px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground",
+        "inline-flex items-center gap-1 whitespace-nowrap rounded-sm border border-border px-1.5 py-0.5 text-2xs font-medium text-muted-foreground",
         className
       )}
     >
       <span className="sr-only">Source: </span>
       {SOURCE_LABEL[source]}
-      {source === "model" && version && <span className="font-mono text-[10px]">{version}</span>}
+      {source === "model" && version && <span className="font-mono text-2xs">{version}</span>}
     </span>
   );
 }
@@ -374,7 +369,7 @@ export function ImpactFigure({
     <div className={cn("text-right tabular-nums", className)}>
       <p
         className={cn(
-          "font-semibold text-foreground",
+          "font-medium text-foreground",
           size === "lg" ? "text-2xl" : size === "md" ? "text-base" : "text-sm"
         )}
       >

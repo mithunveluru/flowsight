@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Usage: eval/run.sh [--mode tesseract|llm|ml-service] [--update-baseline]
 #
-# tesseract (default): offline; scorer tests, receipt OCR via Tesseract, categorization, merchants.
+# tesseract (default): offline; scorer tests, receipt OCR via Tesseract, categorization, merchants,
+#             recurring payments and leaks, the insights grounding validator and the assistant's
+#             intent matcher,
+#             cash-flow forecasts and budget pace.
 # llm:        receipt OCR through the receipt-ocr service exactly as the backend calls it
 #             (needs RECEIPT_OCR_URL, default http://127.0.0.1:8001).
 # ml-service: receipt OCR through ml-service's ocr capability (needs ML_SERVICE_URL and
@@ -60,6 +63,22 @@ if ! cmp -s "$OUT/receipts/truth.jsonl" "$ROOT/eval/receipts/truth.jsonl"; then
   fi
 fi
 
+if [ "$MODE" = tesseract ]; then
+  # Synthetic transaction histories for recurring and leak detection; only their hash is committed.
+  in_image "$IMAGE" python3 /work/eval/recurring/generate.py --out /work/eval/out/recurring >/dev/null
+  HASH=$(sha256sum "$OUT/recurring/cases.jsonl" | cut -d' ' -f1)
+  if [ "$HASH" != "$(cat "$ROOT/eval/recurring/cases.sha256")" ]; then
+    if [ -n "$UPDATE" ]; then
+      echo "$HASH" > "$ROOT/eval/recurring/cases.sha256"
+      echo "recurring cases updated: eval/recurring/cases.sha256"
+    else
+      echo "FAIL: generated recurring cases differ from eval/recurring/cases.sha256." >&2
+      echo "      Run with --update-baseline if the change is intended." >&2
+      exit 2
+    fi
+  fi
+fi
+
 MANIFEST_ARGS=()
 [ "$MODE" = tesseract ] || MANIFEST_ARGS=(--synthetic-only)
 in_image -w /work/eval "$IMAGE" python3 score.py manifest --truth out/receipts/truth.jsonl \
@@ -69,12 +88,22 @@ MVN_PROPS=(-Deval.input=/work/eval/out/manifest.jsonl -Deval.output=/work/eval/o
 TESTS=ReceiptEvalTest
 DOCKER_ENV=(-e GROQ_API_KEY=)
 if [ "$MODE" = tesseract ]; then
-  TESTS="ReceiptEvalTest,TextEvalTest"
+  in_image "$IMAGE" python3 /work/eval/forecast/generate.py --out /work/eval/out/forecast/histories.jsonl
+  TESTS="ReceiptEvalTest,TextEvalTest,RecurringEvalTest,InsightsEvalTest,ForecastEvalTest"
+  MVN_PROPS+=(-Deval.insights.validator=/work/eval/insights/validator_cases.jsonl
+              -Deval.insights.validatorOutput=/work/eval/out/pred-insights-validator.jsonl
+              -Deval.insights.intents=/work/eval/insights/intents.csv
+              -Deval.insights.intentsOutput=/work/eval/out/pred-assistant-intents.jsonl)
   MVN_PROPS+=(-Deval.categorization.input=/work/eval/categorization/cases.csv
               -Deval.categorization.output=/work/eval/out/pred-categorization.jsonl
               -Deval.categorization.modelInput=/work/eval/out/categorization-model-input.jsonl
               -Deval.merchants.input=/work/eval/merchants/cases.csv
-              -Deval.merchants.output=/work/eval/out/pred-merchants.jsonl)
+              -Deval.merchants.output=/work/eval/out/pred-merchants.jsonl
+              -Deval.recurring.input=/work/eval/out/recurring/cases.jsonl
+              -Deval.recurring.rulesOutput=/work/eval/out/pred-recurring-rules.jsonl
+              -Deval.recurring.modelInput=/work/eval/out/recurring-model-input.jsonl
+              -Deval.forecast.input=/work/eval/out/forecast/histories.jsonl
+              -Deval.forecast.outputDir=/work/eval/out)
 elif [ "$MODE" = ml-service ]; then
   MVN_PROPS+=(-Deval.mlServiceUrl="${ML_SERVICE_URL:?ML_SERVICE_URL must be set}")
   DOCKER_ENV=(-e GROQ_API_KEY= -e ML_SERVICE_TOKEN)
@@ -100,6 +129,16 @@ if [ "$MODE" = tesseract ]; then
     -Deval.categorization.modelPred=/work/eval/out/pred-categorization-model.jsonl \
     -Deval.categorization.personalOutput=/work/eval/out/pred-categorization-personal.jsonl \
     -Deval.categorization.personalRepeatOutput=/work/eval/out/pred-categorization-personal-repeat.jsonl
+  # the recurring-scorer artifact on the backend's requests, then the model-path mapping and leak detectors
+  in_image -w /work/eval "$IMAGE" python3 recurring/predict_model.py \
+    --artifact /work/ml-service/app/recurring_scorer/artifact \
+    --input out/recurring-model-input.jsonl --out out/recurring-model-output.jsonl
+  in_image -w /work/backend "$IMAGE" \
+    mvn -q -B -Dmaven.repo.local=/m2/repository test -Dtest=RecurringEvalTest#writesModelPredictions \
+    -Dsurefire.failIfNoSpecifiedTests=false \
+    -Deval.recurring.input=/work/eval/out/recurring/cases.jsonl \
+    -Deval.recurring.modelPred=/work/eval/out/recurring-model-output.jsonl \
+    -Deval.recurring.modelOutput=/work/eval/out/pred-recurring-model.jsonl
 fi
 
 STATUS=0
@@ -119,6 +158,33 @@ if [ "$MODE" = tesseract ]; then
     --pred out/pred-categorization-personal-repeat.jsonl --baseline baselines/categorization-personal-repeat.json
   score merchants --suite merchants --cases merchants/cases.csv \
     --pred out/pred-merchants.jsonl --baseline baselines/merchants.json
+  score recurring --suite recurring-rules --cases out/recurring/cases.jsonl \
+    --pred out/pred-recurring-rules.jsonl --baseline baselines/recurring-rules.json
+  score recurring --suite recurring-model --cases out/recurring/cases.jsonl \
+    --pred out/pred-recurring-model.jsonl --baseline baselines/recurring-model.json
+  score validator --suite insights-validator --cases insights/validator_cases.jsonl \
+    --pred out/pred-insights-validator.jsonl --baseline baselines/insights-validator.json
+  score intents --suite assistant-intents --cases insights/intents.csv \
+    --pred out/pred-assistant-intents.jsonl --baseline baselines/assistant-intents.json
+  # the backend and ml-service must serve the same interval priors
+  if ! cmp -s "$ROOT/ml-service/app/forecaster/artifact/priors.json" \
+       "$ROOT/backend/src/main/resources/com/flowsight/ml/forecast/priors.json"; then
+    echo "FAIL: forecaster priors differ between ml-service and the backend" >&2
+    STATUS=1
+  fi
+  in_image -w /work/eval "$IMAGE" python3 forecast/predict_model.py \
+    --model /work/ml-service/app/forecaster/model.py --priors /work/ml-service/app/forecaster/artifact/priors.json \
+    --histories out/forecast/histories.jsonl --out out/pred-forecast-ml.jsonl
+  for suite in forecast-current budget-pace-current; do
+    score forecast --suite "$suite" --histories out/forecast/histories.jsonl \
+      --pred "out/pred-$suite.jsonl" --baseline "baselines/$suite.json"
+  done
+  score forecast --suite forecast --histories out/forecast/histories.jsonl --pred out/pred-forecast.jsonl \
+    --baseline baselines/forecast.json --reference baselines/forecast-current.json
+  score forecast --suite forecast-ml --histories out/forecast/histories.jsonl --pred out/pred-forecast-ml.jsonl \
+    --baseline baselines/forecast-ml.json --reference baselines/forecast.json
+  score forecast --suite budget-pace --histories out/forecast/histories.jsonl --pred out/pred-budget-pace.jsonl \
+    --baseline baselines/budget-pace.json --reference baselines/budget-pace-current.json
 fi
 
 echo "eval ($MODE) finished in $((SECONDS - START))s, exit $STATUS"
