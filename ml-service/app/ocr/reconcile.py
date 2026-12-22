@@ -228,7 +228,7 @@ def reconcile(passes: list[Parsed], vision_total: Decimal | None = None) -> Tota
         return TotalResult(None, 0.0, "ASK_USER", "not found", False, [], any(items_ok))
 
     # "TOTAL 6570" where another line or pass read 65.70: the decimal point was lost
-    for value in [v for v, e in ev.items() if e.suspect and v / 100 in ev]:
+    for value in [v for v in ev if v % 1 == 0 and v / 100 in ev]:
         del ev[value]
 
     ranked = sorted(ev.values(), key=lambda e: (e.score(), e.value), reverse=True)
