@@ -65,10 +65,12 @@ public class MerchantExtractor {
     private static final Pattern DOCUMENT_TITLE = Pattern.compile(
         "^\\W*(?:(?:simplified|full|retail|sales)\\s+)?(?:tax\\s+invoi\\w+|invoi\\w+|receipt|cash\\s+(?:bill|memo))\\b"
             + "|\\b(?:qty|quantity)\\b|^\\W*item\\b.*\\btotal\\b|\\bnot\\s+a\\s+receipt\\b", Pattern.CASE_INSENSITIVE);
-    // a company form or a kind of shop: strong evidence the line names the business
-    private static final Pattern BUSINESS_FORM = Pattern.compile(
-        "\\b(?:sdn\\.?\\s*bhd|bhd|pvt\\.?|private\\s+limited|ltd|limited|l\\.?l\\.?c|llp|inc|enterprises?|"
-            + "restaurants?|restoran|cafe|stores?|mart|supermarket|hypermarket|pharmacy|bakery|trading)\\b",
+    // a company form is strong evidence that the line names the business
+    private static final Pattern COMPANY_FORM = Pattern.compile(
+        "\\b(?:sdn\\.?\\s*bhd|bhd|pvt\\.?|private\\s+limited|ltd|limited|l\\.?l\\.?c|llp|inc)\\b", Pattern.CASE_INSENSITIVE);
+    // weaker: a tagline can hold one too ("Fine Dining Restaurant")
+    private static final Pattern SHOP_WORD = Pattern.compile(
+        "\\b(?:enterprises?|restaurants?|restoran|cafe|stores?|mart|supermarket|hypermarket|pharmacy|bakery|trading)\\b",
         Pattern.CASE_INSENSITIVE);
 
     // structured noise: GST/phone/email/URL
@@ -219,8 +221,10 @@ public class MerchantExtractor {
             score += 0.15;
         }
 
-        if (BUSINESS_FORM.matcher(text).find()) {
+        if (COMPANY_FORM.matcher(text).find()) {
             score += 0.20;
+        } else if (SHOP_WORD.matcher(text).find()) {
+            score += 0.10;
         }
 
         // a logo read as a few stray letters
