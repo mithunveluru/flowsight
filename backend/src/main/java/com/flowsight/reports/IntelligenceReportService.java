@@ -5,6 +5,7 @@ import com.flowsight.dto.report.ReportJobResponse;
 import com.flowsight.entity.ReportJob;
 import com.flowsight.entity.ReportJobStatus;
 import com.flowsight.entity.User;
+import com.flowsight.exception.FlowsightException;
 import com.flowsight.exception.ResourceNotFoundException;
 import com.flowsight.repository.ReportJobRepository;
 import jakarta.annotation.PostConstruct;
@@ -13,6 +14,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -90,7 +92,7 @@ public class IntelligenceReportService {
         ReportJob job = reportJobRepository.findByIdAndUserId(jobId, userId)
             .orElseThrow(() -> new ResourceNotFoundException("ReportJob", jobId));
         if (job.getStatus() != ReportJobStatus.READY || job.getPdfPath() == null) {
-            throw new IllegalStateException("Report is not ready for download");
+            throw new FlowsightException("Report is not ready for download", HttpStatus.CONFLICT);
         }
         try {
             byte[] bytes = Files.readAllBytes(Paths.get(job.getPdfPath()));
@@ -100,7 +102,9 @@ public class IntelligenceReportService {
                 job.getPeriodStart(), job.getPeriodEnd());
             return new DownloadHandle(bytes, filename);
         } catch (IOException e) {
-            throw new IllegalStateException("Could not read report file: " + e.getMessage(), e);
+            // the file can be gone while the row stays, e.g. a host without a persistent disk
+            log.warn("Report file missing for job {}: {}", jobId, e.getMessage());
+            throw new FlowsightException("This report file is no longer stored. Generate it again.", HttpStatus.GONE);
         }
     }
 
@@ -121,7 +125,7 @@ public class IntelligenceReportService {
             generateInTransaction(jobId);
         } catch (Exception e) {
             log.warn("Report generation failed for job {}: {}", jobId, e.getMessage(), e);
-            markFailed(jobId, e.getMessage());
+            markFailed(jobId, "The report could not be generated. Try again.");
         }
     }
 
@@ -179,10 +183,10 @@ public class IntelligenceReportService {
             case THIS_YEAR     -> new DateRange(today.with(TemporalAdjusters.firstDayOfYear()), today, "This year");
             case CUSTOM        -> {
                 if (request.getFrom() == null || request.getTo() == null) {
-                    throw new IllegalArgumentException("CUSTOM range requires both from and to dates");
+                    throw new FlowsightException("CUSTOM range requires both from and to dates", HttpStatus.BAD_REQUEST);
                 }
                 if (request.getFrom().isAfter(request.getTo())) {
-                    throw new IllegalArgumentException("from must be on or before to");
+                    throw new FlowsightException("from must be on or before to", HttpStatus.BAD_REQUEST);
                 }
                 yield new DateRange(request.getFrom(), request.getTo(),
                     request.getFrom() + " to " + request.getTo());
