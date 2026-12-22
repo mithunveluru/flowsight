@@ -205,6 +205,11 @@ Every item below is implemented in this repository.
   from 0.876 to 0.210. The 80% intervals covered 0.808 of outcomes. It was
   not better everywhere: with 0 to 3 months of history the net-flow error is
   worse than the flat mean.
+- With under four months of history the ranges are wider than the synthetic users
+  need, because real accounts are less regular. On 145 real Czech bank accounts
+  not used for this, the 80% range held 0.806 of outcomes with no complete month
+  (0.701 before) and 0.828 with one to three (0.756 before). For an account that
+  was only just opened it still holds too few: 0.617 and 0.541.
 - Falls back to an in-app forecaster with identical numbers when ml-service is
   off.
 

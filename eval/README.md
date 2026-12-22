@@ -118,7 +118,9 @@ have under five months of history, so every user also contributes short-history 
 
 The interval priors are calibrated by `ml-service/app/forecaster/calibrate.py` on histories from the
 same generator with a different seed (`--users 400 --seed 7`), so coverage here is measured on
-held-out synthetic users, not on real ones. `run.sh` also fails when the backend's copy of the
+held-out synthetic users, not on real ones. Ranges for under four months of history are then widened
+to what real accounts show (`--widen`, `forecast-established-train.jsonl`), so these suites report more
+than 80% coverage there on purpose. `run.sh` also fails when the backend's copy of the
 priors differs from ml-service's.
 
 Slices: history at the origin (`history=0`, `1-3`, `4-11`, `12+` complete months), series kind,
@@ -180,8 +182,8 @@ Business names: `eval/real/places.py` fetches a city, builds the training file
 Mumbai, Delhi, Dallas, Chicago, Denver, Atlanta, Dubai and Riyadh; the held-out ones are Hyderabad,
 Seattle, Abu Dhabi and Jeddah.
 
-What may be tuned on: Oklahoma cards, the first 120 receipts, and `forecast-train.jsonl`. DC cards, the
-held-out cities, the other 240 receipts and `forecast.jsonl` are for scoring only. Do not read their
+What may be tuned on: Oklahoma cards, the first 120 receipts, and the `forecast*-train.jsonl` files. DC cards, the
+held-out cities, the other 240 receipts, `forecast.jsonl` and `forecast-established.jsonl` are for scoring only. Do not read their
 rows to improve a model; once someone has, they stop measuring anything.
 
 Results on the held-out sets, December 2026 ("before" is `tfidf-lr-1` and the readers before this work):

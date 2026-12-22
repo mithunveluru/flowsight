@@ -215,15 +215,22 @@ def recurring(accounts, raw, out, users=150):
           dict(Counter(g["kind"] for c in cases for g in c["groups"])))
 
 
-def forecast(accounts, out, users=160, train_users=300, horizon=3):
+def forecast(accounts, out, users=160, train_users=300, horizon=3, skip_days=0, suffix=""):
     """Same shape as eval/forecast/generate.py: one origin a month, next three months complete.
-    forecast-train.jsonl holds other accounts, for app.forecaster.calibrate --widen."""
+    forecast-train.jsonl holds other accounts, for app.forecaster.calibrate --widen.
+
+    These histories begin when the account was opened, before salary and bills settle in. skip_days drops
+    that time, which is what someone importing a few months of an established account looks like."""
     rng = random.Random(SEED + 1)
     ids = sorted(accounts, key=int)
     rng.shuffle(ids)
     histories = []
     for a in ids[:users + train_users]:
         tx = accounts[a]
+        opened = tx[0][0]
+        tx = [t for t in tx if t[0] >= opened + timedelta(days=skip_days)]
+        if not tx:
+            continue
         start = tx[0][0]
         last = min(tx[-1][0], start + timedelta(days=30 * rng.randint(8, 36)))
         end = last.replace(day=1) - timedelta(days=1)
@@ -240,10 +247,10 @@ def forecast(accounts, out, users=160, train_users=300, horizon=3):
             histories.append({"user": f"acc{a}", "tags": [], "start": start.isoformat(), "end": end.isoformat(),
                               "origins": origins, "tx": kept})
     scored = set(f"acc{a}" for a in ids[:users])
-    write_jsonl(out / "forecast-train.jsonl", [h for h in histories if h["user"] not in scored])
+    write_jsonl(out / f"forecast{suffix}-train.jsonl", [h for h in histories if h["user"] not in scored])
     histories = [h for h in histories if h["user"] in scored]
-    write_jsonl(out / "forecast.jsonl", histories)
-    print(f"forecast: {len(histories)} accounts, {sum(len(h['origins']) for h in histories)} origins")
+    write_jsonl(out / f"forecast{suffix}.jsonl", histories)
+    print(f"forecast{suffix}: {len(histories)} accounts, {sum(len(h['origins']) for h in histories)} origins")
 
 
 def main():
@@ -258,6 +265,7 @@ def main():
     accounts = bank_rows(args.raw)
     recurring(accounts, args.raw, args.out)
     forecast(accounts, args.out)
+    forecast(accounts, args.out, skip_days=365, suffix="-established")
 
 
 if __name__ == "__main__":

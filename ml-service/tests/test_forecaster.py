@@ -126,3 +126,15 @@ def test_fresh_volume_serves_the_bundled_priors(tmp_path: Path):
     http = TestClient(create_app(settings, capabilities=[CAPABILITY]))
     caps = {c["name"]: c for c in http.get("/health").json()["capabilities"]}
     assert caps["forecaster"]["active"] and caps["forecaster"]["bootstrap"].startswith("installed")
+
+
+def test_ranges_are_wider_with_little_history_than_with_a_year():
+    priors = model.Priors.load(Path(calibrate.__file__).with_name("artifact") / "priors.json")
+
+    def width(kind, months, step):
+        q = priors.q[model.Priors.key(kind, months, step)]
+        return q["0.9"] - q["0.1"]
+    for kind in ("income", "spend", "category", "net"):
+        for months in (1, 2, 3):
+            for step in (1, 2, 3):
+                assert width(kind, months, step) > width(kind, 24, step), (kind, months, step)

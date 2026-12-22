@@ -2,7 +2,7 @@
 
   python3 eval/forecast/generate.py --out /tmp/train.jsonl --users 400 --seed 7
   python3 eval/real/prepare.py --raw eval/out/real-raw --out eval/out/real      # real bank accounts, see eval/README.md
-  python3 -m app.forecaster.calibrate /tmp/train.jsonl --widen eval/out/real/forecast-train.jsonl --out app/forecaster/artifact
+  python3 -m app.forecaster.calibrate /tmp/train.jsonl --widen eval/out/real/forecast-established-train.jsonl --out app/forecaster/artifact
 
 Replays every user at the generator's rolling origins and records the scaled forecast error
 (actual - point) / scale per (series kind, months of history, step). Pass one stores the median
@@ -45,8 +45,9 @@ def _month_totals(tx):
     return out
 
 
-def errors(histories, priors=None):
-    """[(key, scaled error / user factor)] over all users, origins, series and steps."""
+def errors(histories, priors=None, seen_only=False):
+    """[(key, scaled error / user factor)] over all users, origins, series and steps. seen_only leaves out
+    series scaled by the floor of one currency unit: nothing was seen yet, so the error is a plain amount."""
     out = []
     for user in histories:
         tx = [(date.fromisoformat(d), typ, cat, float(a)) for d, typ, cat, a in user["tx"]]
@@ -56,6 +57,8 @@ def errors(histories, priors=None):
             h = history_from_transactions(tx, today)
             current = today.year * 12 + today.month - 1
             for s in forecast_history(h, STEPS, priors):
+                if seen_only and s["scale"] <= 1.0:
+                    continue
                 for step in s["steps"]:
                     actual = totals.get(current + step["k"] - 1, {}).get(s["name"], 0.0)
                     e = (actual - step["point"]) / s["scale"] / s["interval_ratio"]
@@ -83,7 +86,7 @@ def grouped(errs):
 
 def widen(priors, real):
     """Moves each short-history quantile outwards, never inwards, to the one real accounts show."""
-    for key, v in grouped(errors(real, Priors({"mad": priors["mad"]}))).items():
+    for key, v in grouped(errors(real, Priors({"mad": priors["mad"]}), seen_only=True)).items():
         if key.split("|")[1] in WIDEN_MONTHS:
             q = priors["q"][key]
             for p in QUANTILES:
