@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 
-from app.ocr.text import (classify, clean_merchant, detect_currency, excluded, find_amounts, find_date, is_heading,
+from app.ocr.text import (Line, classify, clean_merchant, detect_currency, excluded, find_amounts, find_date, is_heading, merchant_score,
                           parse_money, read_pass)
 from tests.ocr_fakes import lines
 
@@ -81,3 +81,8 @@ def test_registration_numbers_and_generic_words_are_not_the_merchant():
     assert clean_merchant("VIVOPAC MARKETING SDN BHD (1070687-M)") == "VIVOPAC MARKETING"
     assert read_pass(lines("RESTAURANT", "JIAWEI HOUSE", "Total 5.00")).merchant[0] == "JIAWEI HOUSE"
     assert read_pass(lines("CAFE", "Total 5.00")).merchant[0] == "CAFE"
+
+
+def test_a_badly_read_line_is_a_weak_merchant():
+    noisy, clear = Line("yl Sh Ose GA PEED FEA", 0.45, 0, 20), Line("Royal Tavern", 0.9, 0, 20)
+    assert merchant_score(noisy, 0.0, 20) < 0.6 < merchant_score(clear, 0.1, 20)
