@@ -4,7 +4,7 @@
     "numpy": "2.2.6",
     "scikit-learn": "1.9.1"
   },
-  "model": "sublinear tf-idf (min_df=3) + multinomial logistic regression (lbfgs), C=8.0, softmax temperature 1.0017",
+  "model": "sublinear tf-idf (min_df=3) + multinomial logistic regression (lbfgs), C=8.0, softmax temperature 1.0633, rows that are not place names weighted 2.0",
   "training_data": {
     "merchant_groups": 30620,
     "per_category": {
@@ -36,30 +36,24 @@
   },
   "validation": {
     "before_temperature": {
-      "accuracy": 0.7325,
-      "ece": 0.0153,
-      "macro_f1": 0.7461,
-      "nll": 0.8849
+      "accuracy": 0.7277,
+      "ece": 0.0117,
+      "macro_f1": 0.7426,
+      "nll": 0.9018
     },
     "c_grid": {
-      "2.0": {
-        "accuracy": 0.7279,
-        "ece": 0.0155,
-        "macro_f1": 0.743,
-        "nll": 0.8981
-      },
       "8.0": {
-        "accuracy": 0.7325,
-        "ece": 0.016,
-        "macro_f1": 0.7461,
-        "nll": 0.8849
+        "accuracy": 0.7277,
+        "ece": 0.0151,
+        "macro_f1": 0.7426,
+        "nll": 0.9
       }
     },
     "chosen": {
-      "accuracy": 0.7325,
-      "ece": 0.016,
-      "macro_f1": 0.7461,
-      "nll": 0.8849
+      "accuracy": 0.7277,
+      "ece": 0.0151,
+      "macro_f1": 0.7426,
+      "nll": 0.9
     },
     "method": "GroupKFold(5) over merchants on the training corpus"
   },

@@ -27,16 +27,20 @@ from app.categorizer.model import CategoryModel, features, save, softmax
 
 VERSION = "tfidf-lr-2"
 SEED = 7
-C_GRID = (2.0, 8.0)
+C_GRID = (8.0,)  # 2.0 had a higher validation log loss; add values here to search again
 FOLDS = 5
 MIN_DF = 3
+# place names outnumber the brands and bank phrases two to one; without this "wallet topup" and
+# "prepaid recharge" drift towards shops
+NON_PLACE_WEIGHT = 2.0
 
 
 def fit(rows: list[dict], c: float) -> tuple[TfidfVectorizer, LogisticRegression]:
     vectorizer = TfidfVectorizer(analyzer=features, sublinear_tf=True, min_df=MIN_DF, dtype=np.float64)
     x = vectorizer.fit_transform(rows)
     clf = LogisticRegression(C=c, solver="lbfgs", max_iter=400, tol=1e-3)
-    clf.fit(x, [r["category"] for r in rows])
+    weights = [1.0 if r["group"].startswith("place:") else NON_PLACE_WEIGHT for r in rows]
+    clf.fit(x, [r["category"] for r in rows], sample_weight=weights)
     return vectorizer, clf
 
 
@@ -119,7 +123,7 @@ def train(out_dir: Path, seed: int = SEED, version: str = VERSION, c_grid=C_GRID
     meta = {
         "version": version,
         "model": f"sublinear tf-idf (min_df={MIN_DF}) + multinomial logistic regression (lbfgs), C={best_c}, "
-                 f"softmax temperature {round(temperature, 4)}",
+                 f"softmax temperature {round(temperature, 4)}, rows that are not place names weighted {NON_PLACE_WEIGHT}",
         "features": "merchant words, description words and word pairs, character 2-5-grams of both, direction",
         "training_data": {
             "source": "synthetic descriptors and Overture Maps business names (app/categorizer/corpus.py)",
