@@ -152,6 +152,29 @@ eval/fixtures/private/lunch-0412.json
 
 Tesseract mode scores them as a separate `real` row. LLM modes never send them.
 
+## Public real data
+
+`eval/real/` scores the same code on real public data. It only reports; nothing is gated, and no
+raw data is committed. `score.py` labels every non-private receipt row "synthetic"; here they are real.
+
+| Data | Truth | Source |
+|---|---|---|
+| 361 scanned Malaysian receipts (SROIE test split, CC BY 4.0) | merchant, date, total | huggingface.co/datasets/jsdnrs/ICDAR2019-SROIE |
+| Oklahoma state card transactions, August 2024 | category from the merchant code | data.ok.gov, "Purchase Card (PCard) Fiscal Year 2025" |
+| 4,500 anonymised Czech bank accounts (PKDD'99 "Berka") | standing orders, monthly fees, later months | github.com/jlacko/berka-dataset |
+
+Save them as `sroie.parquet`, `pcard.csv`, `order.asc` and `trans.asc` in `eval/out/real-raw/`, then:
+
+```
+python3 eval/real/prepare.py --raw eval/out/real-raw --out eval/out/real --receipts 120   # needs pyarrow
+eval/real/run.sh text        # categories, recurring payments, forecasts
+eval/real/run.sh receipts    # Tesseract fallback
+ML_SERVICE_URL=... ML_SERVICE_TOKEN=... eval/real/run.sh ml-service
+```
+
+Limits: card data is institutional spending and merchant codes are noisy labels; the bank data is
+from the 1990s, has no merchant names, and only monthly payments; no set covers Indian receipts or UPI.
+
 ## Labeling rules (categorization)
 
 Restaurants, cafes, food delivery: FOOD_DINING. Supermarkets and grocery delivery: GROCERIES.
