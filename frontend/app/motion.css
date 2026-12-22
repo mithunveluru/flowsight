@@ -4,7 +4,7 @@
   animation: fx-rise var(--fx-dur, var(--duration-base)) var(--ease-standard) var(--fx-delay, 0ms) backwards;
 }
 @keyframes fx-rise {
-  from { opacity: 0; transform: translate3d(0, var(--fx-y, 8px), 0); }
+  from { opacity: 0; transform: translate3d(0, var(--fx-y, 14px), 0); }
 }
 @keyframes fx-fade {
   from { opacity: 0; }
@@ -12,7 +12,7 @@
 
 .fx-reveal {
   opacity: 0;
-  transform: translate3d(0, var(--fx-y, 8px), 0);
+  transform: translate3d(0, var(--fx-y, 14px), 0);
   transition:
     opacity var(--fx-dur, var(--duration-reveal)) var(--ease-standard) var(--fx-delay, 0ms),
     transform var(--fx-dur, var(--duration-reveal)) var(--ease-standard) var(--fx-delay, 0ms);
@@ -42,6 +42,23 @@
 .fx-stagger > .fx-rise:nth-child(11) { --fx-delay: 640ms; }
 .fx-stagger > .fx-rise:nth-child(12) { --fx-delay: 700ms; }
 
+/* A new page settles section by section. */
+.page-enter > * > * { animation: fx-rise var(--duration-slow) var(--ease-standard) backwards; }
+.page-enter > * > :nth-child(2) { animation-delay: 60ms; }
+.page-enter > * > :nth-child(3) { animation-delay: 120ms; }
+.page-enter > * > :nth-child(n + 4) { animation-delay: 180ms; }
+
+/* Money moving along a stream: a short bright dash travels the path. Needs pathLength="1". */
+.fx-stream {
+  stroke-dasharray: 0.045 1.045;
+  stroke-dashoffset: 0.045;
+  animation: fx-stream var(--fx-dur, 7s) linear var(--fx-delay, 0ms) var(--fx-count, infinite) both;
+}
+@keyframes fx-stream {
+  from { stroke-dashoffset: 0.045; }
+  to { stroke-dashoffset: -1; }
+}
+
 /* Scale comes from the individual property, so it never replaces the transform that centres a dialog. */
 .fx-pop[data-state="open"] { animation: fx-pop-in var(--duration-base) var(--ease-standard); }
 .fx-pop[data-state="closed"] { animation: fx-pop-out var(--duration-fast) var(--ease-exit) forwards; }
@@ -63,6 +80,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .fx-rise { animation-name: fx-fade; animation-delay: 0ms; }
+  .page-enter > * > * { animation-name: fx-fade; animation-delay: 0ms !important; }
+  .fx-stream { display: none; }
   .fx-reveal { transform: none; transition-delay: 0ms; }
   .fx-wipe > * { clip-path: none; transition: none; }
   .fx-draw { animation: none; }

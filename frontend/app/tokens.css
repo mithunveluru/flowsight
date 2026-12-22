@@ -8,18 +8,18 @@
 :root {
   /* shape: only these four radii exist */
   --radius-none: 0px;
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
   --radius: var(--radius-md);
 
   /* motion: mirrored by components/motion/tokens.ts, kept equal by a unit test */
   --duration-fast: 120ms;
-  --duration-base: 200ms;
-  --duration-slow: 320ms;
-  --duration-reveal: 560ms;
+  --duration-base: 240ms;
+  --duration-slow: 420ms;
+  --duration-reveal: 700ms;
   --duration-draw: 1000ms;
-  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
   --ease-out: var(--ease-standard);
   --ease-in-out: var(--ease-standard);
@@ -76,30 +76,30 @@
 
   /* surfaces */
   --canvas: 0 0% 100%;
-  --chrome: 210 11.11% 96.47%;
-  --band: 210 10.53% 92.55%;
-  --band-blue: 201 100% 96.08%;
-  --band-lavender: 256.36 100% 97.84%;
-  --navy: 220.84 96.75% 24.12%;
-  --sky: 205.54 100% 70.98%;
+  --chrome: 216 45% 96%;
+  --band: 216 34% 91%;
+  --band-blue: 215 95% 95%;
+  --band-lavender: 252 90% 97%;
+  --navy: 222 62% 14%;
+  --sky: 190 85% 62%;
 
   /* the one acting color and its states */
-  --primary: 215.14 100% 41.18%;
+  --primary: 220 80% 46%;
   --primary-foreground: 0 0% 100%;
-  --primary-deep: 218.18 100% 34.51%;
+  --primary-deep: 222 76% 33%;
   --primary-hover: var(--primary-deep);
-  --primary-pressed: 218.6 100% 28.04%;
+  --primary-pressed: 222 80% 27%;
   --outline-foreground: var(--primary-deep);
   --on-primary: 0 0% 100%;
 
   /* five-tier slate ladder plus the chrome grey */
-  --ink: 0 0% 0%;
-  --ink-lead: 0 0% 23.53%;
-  --ink-body: 210 35.85% 20.78%;
-  --ink-list: 210 28.38% 29.02%;
-  --ink-meta: 210 24.47% 36.86%;
-  --ink-nav: 0 0% 32.94%;
-  --hairline: 210 24.47% 36.86%;
+  --ink: 222 47% 11%;
+  --ink-lead: 220 22% 27%;
+  --ink-body: 218 28% 24%;
+  --ink-list: 217 21% 31%;
+  --ink-meta: 216 17% 39%;
+  --ink-nav: 217 19% 33%;
+  --hairline: 215 16% 54%;
 
   /* shadcn-style names the components consume */
   --background: var(--canvas);
@@ -120,7 +120,7 @@
   --destructive-foreground: 0 0% 100%;
 
   /* soft rule for rows and cards; the full hairline is --input */
-  --border: 210 16.67% 85.88%;
+  --border: 216 30% 88%;
   --input: var(--hairline);
   --ring: var(--primary);
 
@@ -150,76 +150,93 @@
   --severity-low: var(--brand);
   --severity-low-soft: var(--brand-soft);
 
-  /* section accents kept for consumers; one acting color means they all resolve to it */
-  --accent-overview: var(--primary);
-  --accent-insights: var(--primary);
-  --accent-reports: var(--primary);
-  --accent-simulate: var(--primary);
-  --accent-receipts: var(--primary);
-  --accent-transactions: var(--primary);
-  --accent-budgets: var(--primary);
-  --accent-goals: var(--primary);
-  --accent-recurring: var(--primary);
-  --accent-leaks: var(--primary);
+  /* section accents tint a page's own artwork only; they never carry text or an action */
+  --accent-overview: 220 80% 46%;
+  --accent-insights: 261 68% 62%;
+  --accent-reports: 203 73% 55%;
+  --accent-simulate: 261 68% 62%;
+  --accent-receipts: 180 86% 33%;
+  --accent-transactions: 220 80% 46%;
+  --accent-budgets: 41 100% 39%;
+  --accent-goals: 180 86% 33%;
+  --accent-recurring: 332 64% 56%;
+  --accent-leaks: 20 79% 57%;
 
-  /* chart ramp: blues first, slates after; never the only way to tell series apart */
+  /* slots 1 to 8 pass the colour-blind and contrast checks in this order; later slots are for labelled dots only */
   --chart-spend: var(--primary);
-  --chart-income: 210 28.38% 29.02%;
+  --chart-income: 180 86% 33%;
   --chart-grid: var(--border);
   --chart-axis: var(--ink-meta);
-  --chart-1: 215.14 100% 41.18%;
-  --chart-2: 220.84 96.75% 24.12%;
-  --chart-3: 205.54 100% 70.98%;
-  --chart-4: 210 24% 52%;
-  --chart-5: 218.18 100% 34.51%;
-  --chart-6: 210 24% 72%;
-  --chart-7: 215 75% 58%;
-  --chart-8: 210 28% 29%;
-  --chart-9: 204 90% 55%;
-  --chart-10: 210 18% 62%;
-  --chart-11: 220 80% 45%;
-  --chart-12: 207 60% 40%;
-  --chart-13: 210 20% 80%;
-  --chart-14: 210 14% 66%;
-  --chart-15: 210 20% 88%;
+  --chart-1: 220 76% 50%;
+  --chart-2: 20 79% 57%;
+  --chart-3: 180 86% 33%;
+  --chart-4: 261 68% 62%;
+  --chart-5: 41 100% 39%;
+  --chart-6: 332 64% 56%;
+  --chart-7: 120 39% 40%;
+  --chart-8: 203 73% 55%;
+  --chart-9: 262 45% 38%;
+  --chart-10: 216 16% 60%;
+  --chart-11: 222 76% 33%;
+  --chart-12: 180 60% 28%;
+  --chart-13: 16 60% 42%;
+  --chart-14: 216 14% 68%;
+  --chart-15: 216 18% 82%;
 
-  /* flat by default; only illustration cards cast a shadow */
+  /* depth comes from the glass layer in glass.css */
   --elev-1: none;
   --elev-2: none;
   --elev-3: none;
   --elev-card: none;
-  --elev-card-hover: none;
-  --elev-card-lift: none;
-  --elev-illustration: 0 8px 24px -8px rgba(2, 40, 121, 0.18), 0 2px 6px 0 rgba(2, 40, 121, 0.08);
+  --elev-illustration: 0 24px 60px -20px rgb(20 40 90 / 0.28), 0 4px 12px rgb(20 40 90 / 0.06);
   --skeleton-sheen: rgba(255, 255, 255, 0.65);
+
+  /* glass: fill, the lit top edge, the outer rule, and the shadow under it */
+  --glass-fill: linear-gradient(140deg, rgb(255 255 255 / 0.86), rgb(255 255 255 / 0.66));
+  --glass-tint: linear-gradient(135deg, rgb(255 255 255 / 0.82), rgb(222 235 255 / 0.74));
+  --glass-well: rgb(28 78 170 / 0.05);
+  --glass-bar: rgb(255 255 255 / 0.64);
+  --glass-pop: rgb(255 255 255 / 0.88);
+  --glass-solid: rgb(255 255 255);
+  --glass-edge: rgb(255 255 255 / 0.95);
+  --glass-rule: rgb(30 64 140 / 0.1);
+  --glass-shadow: 0 1px 2px rgb(20 40 90 / 0.04), 0 14px 36px -16px rgb(20 40 90 / 0.16);
+  --glass-shadow-lift: 0 2px 4px rgb(20 40 90 / 0.05), 0 26px 56px -20px rgb(20 40 90 / 0.26);
+
+  /* the light behind the glass */
+  --page: 214 60% 97%;
+  --aura-1: 214 95% 88%;
+  --aura-2: 186 75% 87%;
+  --aura-3: 24 95% 91%;
+  --aura-4: 252 85% 93%;
 }
 
 .dark {
   color-scheme: dark;
 
-  --canvas: 222 55% 8%;
-  --chrome: 222 50% 11%;
-  --band: 222 45% 14%;
-  --band-blue: 212 55% 16%;
-  --band-lavender: 252 32% 17%;
-  --navy: 221 90% 18%;
-  --sky: 205.54 100% 70.98%;
+  --canvas: 222 50% 7%;
+  --chrome: 220 38% 13%;
+  --band: 219 32% 19%;
+  --band-blue: 217 55% 19%;
+  --band-lavender: 252 32% 18%;
+  --navy: 222 62% 14%;
+  --sky: 190 85% 62%;
 
   /* lightened so links hold 4.5:1 on every dark band; the label on a fill flips to the canvas */
-  --primary: 213 100% 70%;
-  --primary-foreground: 222 55% 8%;
+  --primary: 217 100% 74%;
+  --primary-foreground: 222 55% 9%;
   /* a deep tone that sits on the dark canvas; white text on it is above 12:1 */
   --primary-deep: 218 80% 24%;
-  --primary-hover: 213 100% 78%;
-  --primary-pressed: 213 100% 62%;
-  --outline-foreground: 213 100% 74%;
+  --primary-hover: 216 100% 79%;
+  --primary-pressed: 217 90% 64%;
+  --outline-foreground: 216 100% 77%;
   --on-primary: 0 0% 100%;
 
   --ink: 0 0% 100%;
   --ink-lead: 220 10% 86%;
   --ink-body: 212 30% 84%;
   --ink-list: 212 24% 76%;
-  --ink-meta: 212 22% 70%;
+  --ink-meta: 214 24% 74%;
   --ink-nav: 220 8% 72%;
   --hairline: 212 20% 48%;
 
@@ -227,8 +244,8 @@
   --destructive: 356 70% 72%;
   --destructive-foreground: 222 55% 8%;
 
-  --border: 218 28% 22%;
-  --input: 212 18% 52%;
+  --border: 217 26% 24%;
+  --input: 214 16% 50%;
 
   --positive: 160 45% 60%;
   --positive-soft: 160 30% 14%;
@@ -237,23 +254,53 @@
   --warning: 356 70% 72%;
   --warning-soft: 356 30% 17%;
 
-  --chart-income: 210 24% 76%;
-  --chart-1: 213 100% 68%;
-  --chart-2: 221 85% 62%;
-  --chart-3: 205.54 100% 75%;
-  --chart-4: 210 24% 62%;
-  --chart-5: 218 90% 56%;
-  --chart-6: 210 24% 78%;
-  --chart-7: 215 80% 74%;
-  --chart-8: 210 28% 48%;
-  --chart-9: 204 90% 62%;
+  --chart-income: 176 68% 38%;
+  --chart-1: 218 100% 65%;
+  --chart-2: 21 71% 57%;
+  --chart-3: 176 68% 38%;
+  --chart-4: 256 80% 71%;
+  --chart-5: 42 75% 41%;
+  --chart-6: 331 64% 62%;
+  --chart-7: 125 33% 46%;
+  --chart-8: 204 71% 58%;
+  --chart-9: 262 60% 78%;
   --chart-10: 210 18% 70%;
-  --chart-11: 220 80% 66%;
-  --chart-12: 207 60% 58%;
-  --chart-13: 210 20% 56%;
+  --chart-11: 222 80% 74%;
+  --chart-12: 180 50% 62%;
+  --chart-13: 16 65% 66%;
   --chart-14: 210 14% 64%;
   --chart-15: 210 18% 38%;
 
-  --elev-illustration: 0 8px 24px -8px rgba(0, 0, 0, 0.55), 0 2px 6px 0 rgba(0, 0, 0, 0.35);
+  --elev-illustration: 0 24px 60px -20px rgb(0 0 0 / 0.7), 0 4px 12px rgb(0 0 0 / 0.3);
   --skeleton-sheen: rgba(255, 255, 255, 0.07);
+
+  --glass-fill: linear-gradient(140deg, rgb(148 184 255 / 0.1), rgb(148 184 255 / 0.05));
+  --glass-tint: linear-gradient(135deg, rgb(96 150 255 / 0.13), rgb(60 200 210 / 0.07));
+  --glass-well: rgb(148 184 255 / 0.06);
+  --glass-bar: rgb(13 21 38 / 0.62);
+  --glass-pop: rgb(17 27 47 / 0.9);
+  --glass-solid: rgb(17 27 47);
+  --glass-edge: rgb(255 255 255 / 0.09);
+  --glass-rule: rgb(160 190 255 / 0.13);
+  --glass-shadow: 0 1px 2px rgb(0 0 0 / 0.2), 0 18px 40px -18px rgb(0 0 0 / 0.6);
+  --glass-shadow-lift: 0 2px 4px rgb(0 0 0 / 0.25), 0 30px 60px -20px rgb(0 0 0 / 0.75);
+
+  --page: 222 50% 7%;
+  --accent-overview: 217 100% 74%;
+  --accent-insights: 261 85% 80%;
+  --accent-reports: 203 85% 72%;
+  --accent-simulate: 261 85% 80%;
+  --accent-receipts: 178 60% 58%;
+  --accent-transactions: 217 100% 74%;
+  --accent-budgets: 41 85% 62%;
+  --accent-goals: 178 60% 58%;
+  --accent-recurring: 332 80% 76%;
+  --accent-leaks: 20 90% 70%;
+  --aura-1: 220 80% 17%;
+  --aura-2: 188 75% 12%;
+  --aura-3: 18 50% 12%;
+  --aura-4: 256 50% 16%;
+
+  --card: 220 42% 12%;
+  --popover: 220 42% 12%;
 }

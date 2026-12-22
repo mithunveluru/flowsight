@@ -19,7 +19,7 @@ const MenuContent = React.forwardRef<
       align={align}
       sideOffset={sideOffset}
       className={cn(
-        "z-50 min-w-56 rounded-md border border-border bg-popover p-1 text-popover-foreground",
+        "z-50 min-w-56 glass-pop rounded-md p-1.5 text-popover-foreground",
         "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[.98] data-[state=open]:duration-base",
         "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-[.98] data-[state=closed]:duration-fast",
         "motion-reduce:animate-none",

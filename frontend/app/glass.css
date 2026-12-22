@@ -1,0 +1,90 @@
+/* The glass layer, shared with the desktop app.
+   Only surfaces that content scrolls under (.glass-bar, .glass-pop) use backdrop-filter. Cards sit on the
+   page light, which is already smooth, so a translucent fill looks the same and costs nothing to scroll. */
+.glass,
+.glass-tint,
+.card-refined,
+.card-tactile {
+  border: 1px solid var(--glass-rule);
+  background: var(--glass-fill);
+  box-shadow: inset 0 1px 0 var(--glass-edge), var(--glass-shadow);
+}
+.glass-tint { background: var(--glass-tint); }
+.card-refined,
+.card-tactile { border-radius: var(--radius-lg); }
+
+.glass-well {
+  border: 1px solid var(--glass-rule);
+  background: var(--glass-well);
+}
+
+.glass-bar,
+.glass-pop {
+  border: 1px solid var(--glass-rule);
+  box-shadow: inset 0 1px 0 var(--glass-edge), var(--glass-shadow);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  backdrop-filter: blur(22px) saturate(170%);
+}
+.glass-bar { background: var(--glass-bar); }
+.glass-pop {
+  background: var(--glass-pop);
+  box-shadow: inset 0 1px 0 var(--glass-edge), var(--glass-shadow-lift);
+}
+
+.glass-lift,
+.card-tactile {
+  transition:
+    transform var(--duration-slow) var(--ease-standard),
+    box-shadow var(--duration-slow) var(--ease-standard),
+    border-color var(--duration-base) var(--ease-standard);
+}
+@media (hover: hover) {
+  .glass-lift:hover,
+  .card-tactile:hover {
+    transform: translateY(-3px);
+    border-color: hsl(var(--primary) / 0.28);
+    box-shadow: inset 0 1px 0 var(--glass-edge), var(--glass-shadow-lift);
+  }
+}
+
+/* Filled action: lit from above, with its own colour under it. */
+.btn-fill {
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.14), transparent 55%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28), 0 8px 20px -8px hsl(var(--primary) / 0.55);
+}
+
+/* Tile behind a section or state icon. */
+.icon-tile {
+  color: hsl(var(--tile, var(--primary)));
+  border: 1px solid hsl(var(--tile, var(--primary)) / 0.2);
+  background: linear-gradient(150deg, hsl(var(--tile, var(--primary)) / 0.2), hsl(var(--tile, var(--primary)) / 0.06));
+  box-shadow: inset 0 1px 0 var(--glass-edge), 0 8px 18px -10px hsl(var(--tile, var(--primary)) / 0.6);
+}
+
+/* Ripples round the icon of an empty or failed state. */
+.state-orb::before,
+.state-orb::after {
+  content: "";
+  position: absolute;
+  inset: -9px;
+  border-radius: 9999px;
+  border: 1px solid hsl(var(--tile, var(--primary)) / 0.18);
+}
+.state-orb::after {
+  inset: -19px;
+  border-color: hsl(var(--tile, var(--primary)) / 0.09);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-bar, .glass-pop { background: var(--glass-solid); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass, .glass-tint, .card-refined, .card-tactile, .glass-bar, .glass-pop {
+    background: var(--glass-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glass-lift:hover, .card-tactile:hover { transform: none; }
+}

@@ -150,13 +150,13 @@ export function EmptyState({
     <div
       className={cn(
         "flex flex-col items-center justify-center text-center",
-        compact ? "px-4 py-8" : "rounded-lg bg-chrome p-sp-huge",
+        compact ? "px-4 py-8" : "glass rounded-lg p-sp-huge",
         className
       )}
     >
       <span
         aria-hidden="true"
-        className="mb-4 flex h-10 w-10 items-center justify-center rounded-md bg-band text-muted-foreground [&_svg]:h-5 [&_svg]:w-5"
+        className="state-orb icon-tile relative mb-6 flex h-14 w-14 items-center justify-center rounded-full [&_svg]:h-6 [&_svg]:w-6 [&_svg]:text-current"
       >
         {icon ?? <Inbox strokeWidth={1.75} />}
       </span>
@@ -220,15 +220,16 @@ export function ErrorState({
       role="alert"
       className={cn(
         "flex flex-col items-center justify-center text-center",
-        compact ? "px-4 py-8" : "rounded-lg bg-chrome p-sp-huge",
+        compact ? "px-4 py-8" : "glass rounded-lg p-sp-huge",
         className
       )}
     >
       <span
         aria-hidden="true"
-        className="mb-4 flex h-10 w-10 items-center justify-center rounded-md bg-warning-soft text-warning"
+        className="state-orb icon-tile relative mb-6 flex h-14 w-14 items-center justify-center rounded-full"
+        style={{ "--tile": "var(--warning)" } as React.CSSProperties}
       >
-        <AlertTriangle className="h-5 w-5" strokeWidth={1.75} />
+        <AlertTriangle className="h-6 w-6" strokeWidth={1.75} />
       </span>
       <p className={compact ? "text-title" : "text-headline"}>{title}</p>
       {description && <p className="mt-1.5 max-w-sm text-supporting">{description}</p>}

@@ -25,7 +25,7 @@ export function Toaster() {
             type={t.tone === "error" ? "foreground" : "background"}
             onOpenChange={(open) => !open && dismissToast(t.id)}
             className={cn(
-              "flex items-start gap-3 rounded-md border border-border bg-popover px-sp-wide py-sp-xl text-popover-foreground",
+              "flex items-start gap-3 glass-pop rounded-md px-sp-wide py-sp-xl text-popover-foreground",
               "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-right-8 data-[state=open]:slide-in-from-bottom-4 data-[state=open]:duration-slow",
               "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-right-8 data-[state=closed]:duration-fast",
               "data-[swipe=move]:translate-x-[var(--radix-toast-swipe-move-x)] data-[swipe=end]:translate-x-[var(--radix-toast-swipe-end-x)]",
