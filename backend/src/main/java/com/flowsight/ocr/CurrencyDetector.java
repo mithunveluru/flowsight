@@ -44,7 +44,7 @@ public final class CurrencyDetector {
         // state code + ZIP is case-sensitive so "No 12345" does not count
         new Cue(Currency.USD, Pattern.compile("\\b[A-Z]{2}\\s+\\d{5}(?:-\\d{4})?\\b|\\(\\d{3}\\)\\s?\\d{3}-\\d{4}"), PLACE, "place"),
         // case-sensitive: "rm 12" is a room
-        new Cue(Currency.MYR, Pattern.compile("\\bRM\\s?\\d|\\bMYR\\b"), CODE, "symbol"),
+        new Cue(Currency.MYR, Pattern.compile("\\bRM\\s?\\d|\\(\\s?RM\\s?\\)|\\bMYR\\b"), CODE, "symbol"),
         cue(Currency.MYR, "\\bSDN\\.?\\s*BHD\\b", TAX_ID, "company-form"),
         cue(Currency.MYR, "\\+60[\\s-]?\\d|\\b(?:Kuala\\s+Lumpur|Selangor|Johor|Penang|Petaling\\s+Jaya|Shah\\s+Alam|Jalan)\\b", PLACE, "place"),
         cue(Currency.EUR, "€|\\bEUR\\b", CODE, "symbol"),
