@@ -101,11 +101,15 @@ Every item below is implemented in this repository.
 - A personal layer blends in the user's own reviewed transactions, so a
   correction changes later predictions for that user and nobody else. It is
   skipped when the user turns personalization off.
-- On the 476-row evaluation set the rules score 0.4622 accuracy and the model
-  0.9580. Read that with care: it is a synthetic set with merchants that overlap
-  the training merchants. On the 125 rows with merchants the model had not seen
-  it scores 0.896, and a held-out-merchant check on the training corpus gives
-  0.667. Real statements will land lower than the headline.
+- It is trained on synthetic statement lines plus 32,873 real business names from
+  [Overture Maps](https://docs.overturemaps.org/attribution/). When it is less
+  than 70% sure the transaction stays uncategorized with its best guesses
+  attached, so you pick instead of correcting a wrong answer.
+- On 5,396 real card merchants it never trained on, 0.79 of the categories it
+  shows are right, up from 0.36, and it shows one for about a third of them. On
+  4,785 real business names in other cities 0.91 are right, up from 0.54, with
+  six in ten shown. The 476-row synthetic set scores 0.97, which says little
+  about real statements. Indian bank statements have not been measured.
 
 ### Merchant resolver
 - One cascade turns messy descriptors into a canonical merchant: your own rules,
@@ -140,6 +144,10 @@ Every item below is implemented in this repository.
   fields, candidate totals as choices, line items and taxes as evidence, and
   records each correction as feedback. Confirming twice returns the same
   transaction.
+- On 240 real scanned Malaysian receipts (SROIE) that were never used for tuning, one ml-service
+  reading gets the total right on 0.658 (0.492 before), the date on 0.812 (0.792), the merchant on
+  0.542 (0.471) and the currency on 0.713 (0). Of the totals it accepts without asking, 102 of 107
+  were right. Check the total before confirming, which is why every receipt goes through review.
 - On the 200-receipt synthetic set the Tesseract path reads the total on 0.805
   of receipts (0.180 before this work), date 0.885, currency 1.000 and line items
   at F1 0.848. Arabic-Indic digit totals are 0.000, because the English
@@ -305,7 +313,8 @@ that pass is off unless you enable it.
 **About the evaluation numbers.** The `eval/` directory holds the scoring
 harness and baselines. The accuracy figures in this README come from those
 runs, and all of them use synthetic data written by the project's author, so
-treat them as upper bounds. No real statements or receipts were scored.
+treat them as upper bounds, except where a figure says it comes from real data. Those use public
+datasets (see "Public real data" in `eval/README.md`); no user's statements or receipts were scored.
 
 ---
 
@@ -944,7 +953,7 @@ the `ADMIN` role.
 | Goals | `/goals` | Savings goals, `contribute`, `complete`, `abandon` |
 | Reports | `/reports` | `transactions.csv`, `monthly`, `tax-summary` |
 | Intelligence reports | `/intelligence-reports` | Async narrative PDF generation + `download` |
-| Account | `/account` | Profile, receipt quota, `audit-log` |
+| Account | `/account` | Profile, receipt quota, `audit-log`, `POST /delete` (asks for the password) |
 | Admin | `/admin/quota` | Quota administration (ADMIN only) |
 
 ---
@@ -974,7 +983,9 @@ the `ADMIN` role.
 - **CSV export** — leading `=`, `+`, `-`, `@`, tab, and CR in free-text columns
   are neutralized so exports cannot execute as spreadsheet formulas (CWE-1236).
 - **Rate limiting** — fixed-window counters in Postgres, shared across instances
-  and surviving restarts: auth 5/min/IP, uploads 30/hour/user, password-reset
+  and surviving restarts: sign-in and register 20/min/IP plus 10 sign-ins per
+  15 minutes per account, session refresh 60/min/IP, account deletion
+  5/hour/user, reports 20/hour/user, uploads 30/hour/user, password-reset
   requests 5/hour/IP, reset confirmations 10/hour/IP, assistant questions
   30/hour/user, review images 60/min/user, simulations 120/min/user.
 - **ml-service**: bearer token with constant-time comparison that fails closed
@@ -984,9 +995,12 @@ the `ADMIN` role.
 - **Privacy**: personal identifiers are redacted before text goes to an
   external LLM, LLM answers must cite tool results and contain only numbers from
   them, and receipt images are re-encoded without EXIF and deleted on a schedule.
+  Settings can delete an account with everything in it: rows, audit entries,
+  receipt images and report PDFs. Audit entries expire after a year.
 - **HTTP hardening** — `Content-Security-Policy: default-src 'none'`,
   `frame-ancestors 'none'`, HSTS over HTTPS, `X-Frame-Options: DENY`,
-  `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`.
+  `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`. The web app
+  sends its own CSP that only allows its own scripts and the API address.
 - **Error handling** — standardized `ApiError` responses with stack traces and
   exception details suppressed; actuator health shows no details.
 - **Audit log** — append-only, written with `REQUIRES_NEW` propagation so entries
@@ -1044,8 +1058,8 @@ Deployment notes worth knowing up front:
 **In progress**
 - Broader bank statement header coverage
 - Rolling the AI-signals design language across the remaining dashboard surfaces
-- Measuring the models on real statements and receipts; every figure so far is
-  synthetic
+- Measuring the models on real Indian and Gulf statements and receipts; the real data scored so
+  far is US card spending, business names, Malaysian receipts and Czech bank accounts
 - A simulator fan chart and a screen to manage merchant rules in the web app
   (the API and types exist; the fan chart is not rendered yet)
 

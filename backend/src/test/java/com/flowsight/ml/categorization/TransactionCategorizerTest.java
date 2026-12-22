@@ -82,13 +82,15 @@ class TransactionCategorizerTest {
     }
 
     // FOOD_DINING 0.8 for every item, alternatives GROCERIES 0.1 and SHOPPING 0.05
-    private static String reply(JsonNode body) {
+    private volatile double topProbability = 0.8;
+
+    private String reply(JsonNode body) {
         List<String> predictions = new ArrayList<>();
         for (int i = 0; i < body.path("items").size(); i++) {
             predictions.add("""
-                {"category":"FOOD_DINING","probability":0.8,"alternatives":[
-                  {"category":"FOOD_DINING","probability":0.8},{"category":"GROCERIES","probability":0.1},
-                  {"category":"SHOPPING","probability":0.05}]}""");
+                {"category":"FOOD_DINING","probability":%1$s,"alternatives":[
+                  {"category":"FOOD_DINING","probability":%1$s},{"category":"GROCERIES","probability":0.1},
+                  {"category":"SHOPPING","probability":0.05}]}""".formatted(topProbability));
         }
         return "{\"request_id\":\"r\",\"capability\":\"categorizer\",\"model_version\":\"tfidf-lr-1\",\"confidence\":0.8,"
             + "\"summary\":{},\"result\":{\"predictions\":[" + String.join(",", predictions) + "]}}";
@@ -145,6 +147,21 @@ class TransactionCategorizerTest {
         JsonNode item = requests.get(0).path("items").get(0);
         assertThat(item.path("merchant").asText()).isEqualTo("Fresh Mart");
         assertThat(item.path("direction").asText()).isEqualTo("DEBIT");
+    }
+
+    @Test
+    void anUnsureModelLeavesTheRowUncategorizedWithItsSuggestions() {
+        topProbability = 0.69;
+        Transaction tx = rulesRow("Fresh Mart", "POS FRESH MART");
+        tx.setCategory(TransactionCategory.SHOPPING);
+
+        categorizer(true, false).refine(userId, List.of(tx));
+
+        assertThat(tx.getCategory()).isEqualTo(TransactionCategory.UNCATEGORIZED);
+        assertThat(tx.getCategorySource()).isEqualTo(CategorySource.MODEL);
+        assertThat(tx.getConfidenceScore()).isEqualByComparingTo("0.6900");
+        assertThat(tx.getCategoryAlternatives()).extracting(CategoryAlternative::category)
+            .startsWith(TransactionCategory.FOOD_DINING);
     }
 
     @Test

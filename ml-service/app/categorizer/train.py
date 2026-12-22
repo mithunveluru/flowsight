@@ -1,4 +1,4 @@
-"""Train the categorizer on the synthetic corpus and write a registry artifact.
+"""Train the categorizer on the corpus (synthetic descriptors plus real business names) and write a registry artifact.
 
   pip install -r requirements-train.txt
   python -m app.categorizer.train --out app/categorizer/artifact
@@ -25,18 +25,22 @@ from sklearn.model_selection import GroupKFold
 from app.categorizer import corpus
 from app.categorizer.model import CategoryModel, features, save, softmax
 
-VERSION = "tfidf-lr-1"
+VERSION = "tfidf-lr-2"
 SEED = 7
-C_GRID = (2.0, 8.0, 32.0)
+C_GRID = (8.0,)  # 2.0 had a higher validation log loss; add values here to search again
 FOLDS = 5
-MIN_DF = 2
+MIN_DF = 3
+# place names outnumber the brands and bank phrases two to one; without this "wallet topup" and
+# "prepaid recharge" drift towards shops
+NON_PLACE_WEIGHT = 2.0
 
 
 def fit(rows: list[dict], c: float) -> tuple[TfidfVectorizer, LogisticRegression]:
     vectorizer = TfidfVectorizer(analyzer=features, sublinear_tf=True, min_df=MIN_DF, dtype=np.float64)
     x = vectorizer.fit_transform(rows)
-    clf = LogisticRegression(C=c, solver="saga", max_iter=3000, random_state=0)
-    clf.fit(x, [r["category"] for r in rows])
+    clf = LogisticRegression(C=c, solver="lbfgs", max_iter=400, tol=1e-3)
+    weights = [1.0 if r["group"].startswith("place:") else NON_PLACE_WEIGHT for r in rows]
+    clf.fit(x, [r["category"] for r in rows], sample_weight=weights)
     return vectorizer, clf
 
 
@@ -118,11 +122,11 @@ def train(out_dir: Path, seed: int = SEED, version: str = VERSION, c_grid=C_GRID
     corpus_hash = hashlib.sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest()
     meta = {
         "version": version,
-        "model": f"sublinear tf-idf (min_df={MIN_DF}) + multinomial logistic regression (saga), C={best_c}, "
-                 f"softmax temperature {round(temperature, 4)}",
+        "model": f"sublinear tf-idf (min_df={MIN_DF}) + multinomial logistic regression (lbfgs), C={best_c}, "
+                 f"softmax temperature {round(temperature, 4)}, rows that are not place names weighted {NON_PLACE_WEIGHT}",
         "features": "merchant words, description words and word pairs, character 2-5-grams of both, direction",
         "training_data": {
-            "source": "synthetic corpus (app/categorizer/corpus.py)",
+            "source": "synthetic descriptors and Overture Maps business names (app/categorizer/corpus.py)",
             "seed": seed,
             "rows": len(rows),
             "merchant_groups": len({r["group"] for r in rows}),
@@ -131,7 +135,7 @@ def train(out_dir: Path, seed: int = SEED, version: str = VERSION, c_grid=C_GRID
             "per_region": dict(sorted(Counter(r["region"] for r in rows).items())),
         },
         "validation": {
-            "method": f"GroupKFold({folds}) over merchants on the synthetic corpus",
+            "method": f"GroupKFold({folds}) over merchants on the training corpus",
             "c_grid": {str(c): candidates[c][2] for c in c_grid},
             "chosen": validation,
             "before_temperature": uncalibrated,

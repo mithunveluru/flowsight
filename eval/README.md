@@ -72,7 +72,8 @@ names containing label words, Total Items / Tendered / Cash / Change lines, tip 
 are photos with the table visible around the paper.
 
 Categorization: accuracy, macro F1 over the labeled classes, ECE of the returned confidence.
-The categorizer is trained only on the synthetic corpus in `ml-service/app/categorizer/corpus.py`;
+The categorizer is trained on the corpus in `ml-service/app/categorizer/corpus.py` (synthetic
+descriptors plus real business names);
 this set is never used for training.
 Merchants: `alias_exact` (canonical name correct), `alias_wrong` (an alias fired and named the
 wrong merchant, lower is better), `fuzzy` (canonical name, or the grouping key when no alias
@@ -161,6 +162,8 @@ raw data is committed. `score.py` labels every non-private receipt row "syntheti
 |---|---|---|
 | 361 scanned Malaysian receipts (SROIE test split, CC BY 4.0) | merchant, date, total | huggingface.co/datasets/jsdnrs/ICDAR2019-SROIE |
 | Oklahoma state card transactions, August 2024 | category from the merchant code | data.ok.gov, "Purchase Card (PCard) Fiscal Year 2025" |
+| District of Columbia card transactions (held out) | category from the merchant code | maps2.dcgis.dc.gov, DCGIS_DATA/Public_Service_WebMercator, layer 50 |
+| Business names from Overture Maps places (CDLA-Permissive-2.0, Apache-2.0, CC0) | kind of place | docs.overturemaps.org |
 | 4,500 anonymised Czech bank accounts (PKDD'99 "Berka") | standing orders, monthly fees, later months | github.com/jlacko/berka-dataset |
 
 Save them as `sroie.parquet`, `pcard.csv`, `order.asc` and `trans.asc` in `eval/out/real-raw/`, then:
@@ -171,6 +174,34 @@ eval/real/run.sh text        # categories, recurring payments, forecasts
 eval/real/run.sh receipts    # Tesseract fallback
 ML_SERVICE_URL=... ML_SERVICE_TOKEN=... eval/real/run.sh ml-service
 ```
+
+Business names: `eval/real/places.py` fetches a city, builds the training file
+`ml-service/app/categorizer/places.tsv.gz` and builds held-out cases. Training cities are Bengaluru,
+Mumbai, Delhi, Dallas, Chicago, Denver, Atlanta, Dubai and Riyadh; the held-out ones are Hyderabad,
+Seattle, Abu Dhabi and Jeddah.
+
+What may be tuned on: Oklahoma cards, the first 120 receipts, and `forecast-train.jsonl`. DC cards, the
+held-out cities, the other 240 receipts and `forecast.jsonl` are for scoring only. Do not read their
+rows to improve a model; once someone has, they stop measuring anything.
+
+Results on the held-out sets, December 2026 ("before" is `tfidf-lr-1` and the readers before this work):
+
+| Held out | Measure | Before | After |
+|---|---|---|---|
+| 5,396 DC card merchants | right, of the categories shown | 0.362 of 100% | 0.794 of 34% |
+| 4,785 business names in four other cities | right, of the categories shown | 0.541 of 100% | 0.912 of 61% |
+| DC cards / business names | accuracy with every guess shown | 0.362 / 0.541 | 0.437 / 0.709 |
+| DC cards / business names | calibration error | 0.200 / 0.120 | 0.122 / 0.025 |
+| 240 receipts, ml-service reading alone | total, date | 0.492, 0.792 | 0.658, 0.812 |
+| 240 receipts, ml-service reading alone | merchant, currency | 0.471, 0 | 0.542, 0.713 |
+
+"Shown" means a confidence of 0.7 or more (`TransactionCategorizer.MIN_PROBABILITY`), chosen on the
+Oklahoma cards as the lowest band where answers are more often right than wrong. The model is still
+overconfident on card data: answers at 0.70 to 0.79 were right 0.57 of the time. The held-out sets
+were scored for three candidate models; the choice between them used only Oklahoma and `cases.csv`,
+and the last one is not the best of the three on DC. Its corpus gained phrases of kinds that
+`cases.csv` also tests (Apple billing, wallet loads, bare names), so that score is not independent.
+232 of the DC merchants share a name with a training place; without them the DC result is 0.785.
 
 Limits: card data is institutional spending and merchant codes are noisy labels; the bank data is
 from the 1990s, has no merchant names, and only monthly payments; no set covers Indian receipts or UPI.

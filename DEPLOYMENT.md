@@ -14,7 +14,8 @@ later without a code change.
 ## Vercel (frontend)
 
 Vercel auto-detects Next.js. Default build (`next build`) and output settings
-are correct; no `vercel.json` is required. Set the root directory to `frontend`.
+are correct. `frontend/vercel.json` only turns off previews for `fix/*` branches. Set the
+root directory to `frontend`.
 
 ### Required environment variables
 
@@ -85,6 +86,12 @@ Things to check before the first deploy that includes them:
   them. They were originals with EXIF data and are never served by the new
   image endpoint.
 
+### Updating the categorizer on an existing volume
+
+A `/models` volume keeps the version it already serves. After deploying an image
+with a newer bundled model, run `python -m app.categorizer.install --status active`
+in the ml-service container. A fresh or ephemeral volume picks it up by itself.
+
 ## ml-service (separate Render service)
 
 ml-service holds the models for categorization, merchant embeddings, recurring
@@ -138,8 +145,8 @@ Production must set a real `ML_SERVICE_TOKEN`, for example `openssl rand -hex 32
 docker-compose falls back to the well-known value `local-dev-ml-token` so a
 local stack works out of the box. That value is a credential if the port is ever
 reachable, so never use it outside a local machine, and do not publish the
-ml-service port to the internet. ml-service also has no request-size limit of
-its own, which is another reason to keep it on the private network.
+ml-service port to the internet. ml-service refuses bodies over 15 MB, but it
+has no rate limit of its own, which is another reason to keep it on the private network.
 
 ### Model storage
 
@@ -197,5 +204,6 @@ Render disk at `UPLOAD_DIR` and run a single backend instance.
 - Receipt images are not in object storage. Only the local disk store exists.
   With more than one backend instance, a request served by another instance
   returns 404 for the image.
-- Model quality was measured on synthetic data only. See the README for the
-  numbers and what they do not show.
+- Model quality on real data is measured on public datasets that do not include
+  Indian or Gulf statements. See the README for the numbers and what they do not
+  show.

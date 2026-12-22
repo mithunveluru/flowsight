@@ -26,6 +26,12 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class TransactionCategorizer {
 
+    /**
+     * Below this the global model is wrong too often to state an answer: the row stays uncategorized,
+     * its suggestions are kept for the review screen. See "Public real data" in eval/README.md.
+     */
+    static final double MIN_PROBABILITY = 0.7;
+
     private final MlClient               ml;
     private final PersonalizationService personalization;
     private final ReviewedHistory        history;
@@ -64,7 +70,8 @@ public class TransactionCategorizer {
         List<CategoryAlternative> global = alternatives(prediction);
         if (global.isEmpty()) return;
         PersonalBlend.Result result = PersonalBlend.blend(global, neighbours);
-        tx.setCategory(result.category());
+        boolean unsure = !result.personal() && result.probability() < MIN_PROBABILITY;
+        tx.setCategory(unsure ? TransactionCategory.UNCATEGORIZED : result.category());
         tx.setConfidenceScore(BigDecimal.valueOf(result.probability()).setScale(4, RoundingMode.HALF_UP));
         tx.setCategorySource(result.personal() ? CategorySource.PERSONAL : CategorySource.MODEL);
         tx.setCategoryModelVersion(modelVersion);
