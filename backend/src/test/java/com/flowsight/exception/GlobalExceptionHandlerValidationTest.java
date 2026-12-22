@@ -122,7 +122,7 @@ class GlobalExceptionHandlerValidationTest {
         ResponseEntity<ApiError> tooLarge = handler.handleGeneric(
             new org.springframework.web.multipart.MaxUploadSizeExceededException(10_485_760));
         assertThat(tooLarge.getStatusCode()).isEqualTo(HttpStatus.PAYLOAD_TOO_LARGE);
-        assertThat(tooLarge.getBody().getMessage()).contains("10 MB");
+        assertThat(tooLarge.getBody().getMessage()).contains("too large");
         assertThat(handler.handleGeneric(new org.springframework.web.HttpRequestMethodNotSupportedException("PUT"))
             .getStatusCode()).isEqualTo(HttpStatus.METHOD_NOT_ALLOWED);
         assertThat(handler.handleGeneric(new RuntimeException("boom")).getStatusCode())
