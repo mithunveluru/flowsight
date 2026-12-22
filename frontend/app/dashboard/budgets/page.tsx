@@ -349,7 +349,7 @@ function BudgetFormDrawer({
           <SheetDescription>A monthly limit for one category, or one cap across everything.</SheetDescription>
         </SheetHeader>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="flex min-h-0 flex-1 flex-col">
+        <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex min-h-0 flex-1 flex-col">
           <div className="flex-1 space-y-sp-wide overflow-y-auto p-sp-giant">
             <Field label="Category" hint={budget ? "Category cannot be changed after creation." : undefined}>
               <Select

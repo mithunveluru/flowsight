@@ -373,7 +373,7 @@ function GoalFormDrawer({
           <SheetDescription>A target amount and the date you want to reach it by.</SheetDescription>
         </SheetHeader>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="flex min-h-0 flex-1 flex-col">
+        <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex min-h-0 flex-1 flex-col">
           <div className="flex-1 space-y-sp-wide overflow-y-auto p-sp-giant">
             <div role="group" aria-labelledby="goal-icon-label" className="space-y-sp-sm">
               <p id="goal-icon-label" className="text-sm font-medium text-ink">Icon</p>
@@ -463,7 +463,7 @@ function ContributeDrawer({
           <SheetDescription>How much did you save toward this goal?</SheetDescription>
         </SheetHeader>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="flex min-h-0 flex-1 flex-col">
+        <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex min-h-0 flex-1 flex-col">
           <div className="flex-1 space-y-sp-wide overflow-y-auto p-sp-giant">
             <Field label="Amount" error={errors.amount?.message}>
               <div className="flex items-center gap-sp-sm">
