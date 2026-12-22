@@ -182,7 +182,7 @@ public class ReceiptReconciler {
         }
 
         // "TOTAL 6570" where another line or pass read 65.70: the decimal point was lost
-        evidence.values().removeIf(e -> e.suspect
+        evidence.values().removeIf(e -> wholeUnits(e.value)
             && evidence.containsKey(key(e.value.divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP))));
 
         List<Evidence> ranked = new ArrayList<>(evidence.values());
