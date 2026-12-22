@@ -188,18 +188,20 @@ Results on the held-out sets, December 2026 ("before" is `tfidf-lr-1` and the re
 
 | Held out | Measure | Before | After |
 |---|---|---|---|
-| 5,396 DC card merchants | right, of the categories shown | 0.362 of 100% | 0.804 of 34% |
-| 4,785 business names in four other cities | right, of the categories shown | 0.541 of 100% | 0.913 of 60% |
-| DC cards / business names | accuracy with every guess shown | 0.362 / 0.541 | 0.453 / 0.704 |
-| DC cards / business names | calibration error | 0.200 / 0.120 | 0.099 / 0.026 |
+| 5,396 DC card merchants | right, of the categories shown | 0.362 of 100% | 0.794 of 34% |
+| 4,785 business names in four other cities | right, of the categories shown | 0.541 of 100% | 0.912 of 61% |
+| DC cards / business names | accuracy with every guess shown | 0.362 / 0.541 | 0.437 / 0.709 |
+| DC cards / business names | calibration error | 0.200 / 0.120 | 0.122 / 0.025 |
 | 240 receipts, ml-service reading alone | total, date | 0.492, 0.792 | 0.658, 0.812 |
 | 240 receipts, ml-service reading alone | merchant, currency | 0.471, 0 | 0.542, 0.713 |
 
 "Shown" means a confidence of 0.7 or more (`TransactionCategorizer.MIN_PROBABILITY`), chosen on the
 Oklahoma cards as the lowest band where answers are more often right than wrong. The model is still
-overconfident on card data: answers at 0.70 to 0.79 were right 0.63 of the time. The held-out sets
-were scored for two candidate models; the choice between them used only Oklahoma and `cases.csv`.
-232 of the DC merchants share a name with a training place; without them the DC result is 0.797.
+overconfident on card data: answers at 0.70 to 0.79 were right 0.57 of the time. The held-out sets
+were scored for three candidate models; the choice between them used only Oklahoma and `cases.csv`,
+and the last one is not the best of the three on DC. Its corpus gained phrases of kinds that
+`cases.csv` also tests (Apple billing, wallet loads, bare names), so that score is not independent.
+232 of the DC merchants share a name with a training place; without them the DC result is 0.785.
 
 Limits: card data is institutional spending and merchant codes are noisy labels; the bank data is
 from the 1990s, has no merchant names, and only monthly payments; no set covers Indian receipts or UPI.

@@ -105,10 +105,10 @@ Every item below is implemented in this repository.
   [Overture Maps](https://docs.overturemaps.org/attribution/). When it is less
   than 70% sure the transaction stays uncategorized with its best guesses
   attached, so you pick instead of correcting a wrong answer.
-- On 5,396 real card merchants it never trained on, 0.80 of the categories it
+- On 5,396 real card merchants it never trained on, 0.79 of the categories it
   shows are right, up from 0.36, and it shows one for about a third of them. On
   4,785 real business names in other cities 0.91 are right, up from 0.54, with
-  six in ten shown. The 476-row synthetic set scores 0.96, which says little
+  six in ten shown. The 476-row synthetic set scores 0.97, which says little
   about real statements. Indian bank statements have not been measured.
 
 ### Merchant resolver

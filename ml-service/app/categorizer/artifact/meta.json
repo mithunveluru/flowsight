@@ -4,59 +4,59 @@
     "numpy": "2.2.6",
     "scikit-learn": "1.9.1"
   },
-  "model": "sublinear tf-idf (min_df=3) + multinomial logistic regression (lbfgs), C=8.0, softmax temperature 1.0633, rows that are not place names weighted 2.0",
+  "model": "sublinear tf-idf (min_df=3) + multinomial logistic regression (lbfgs), C=8.0, softmax temperature 1.0436, rows that are not place names weighted 2.0",
   "training_data": {
-    "merchant_groups": 30620,
+    "merchant_groups": 30629,
     "per_category": {
       "EDUCATION": 3787,
       "ENTERTAINMENT": 3360,
       "FINANCE": 3510,
       "FOOD_DINING": 4867,
-      "GROCERIES": 3796,
+      "GROCERIES": 3795,
       "HEALTHCARE": 4576,
       "INCOME": 816,
-      "OTHER": 4568,
+      "OTHER": 4559,
       "SHOPPING": 4802,
-      "SUBSCRIPTIONS": 4080,
-      "TRANSFER": 738,
+      "SUBSCRIPTIONS": 4096,
+      "TRANSFER": 844,
       "TRANSPORTATION": 2605,
       "TRAVEL": 4897,
       "UTILITIES": 1699
     },
     "per_region": {
-      "AE": 10420,
-      "IN": 13826,
-      "SA": 9316,
-      "US": 14539
+      "AE": 10424,
+      "IN": 13926,
+      "SA": 9320,
+      "US": 14543
     },
-    "rows": 48101,
+    "rows": 48213,
     "seed": 7,
-    "sha256": "e911161860a2415043572fd1338d0117bffd6e066895074f5da81477b41d30b2",
+    "sha256": "b4c7adf41fcc7551250c4d3537e289774e1c3249a7d90f30f7010fe8bb1849d6",
     "source": "synthetic descriptors and Overture Maps business names (app/categorizer/corpus.py)"
   },
   "validation": {
     "before_temperature": {
-      "accuracy": 0.7277,
-      "ece": 0.0117,
-      "macro_f1": 0.7426,
-      "nll": 0.9018
+      "accuracy": 0.7236,
+      "ece": 0.0131,
+      "macro_f1": 0.7401,
+      "nll": 0.9185
     },
     "c_grid": {
       "8.0": {
-        "accuracy": 0.7277,
-        "ece": 0.0151,
-        "macro_f1": 0.7426,
-        "nll": 0.9
+        "accuracy": 0.7236,
+        "ece": 0.0168,
+        "macro_f1": 0.7401,
+        "nll": 0.9176
       }
     },
     "chosen": {
-      "accuracy": 0.7277,
-      "ece": 0.0151,
-      "macro_f1": 0.7426,
-      "nll": 0.9
+      "accuracy": 0.7236,
+      "ece": 0.0168,
+      "macro_f1": 0.7401,
+      "nll": 0.9176
     },
     "method": "GroupKFold(5) over merchants on the training corpus"
   },
   "version": "tfidf-lr-2",
-  "vocabulary_size": 73194
+  "vocabulary_size": 72863
 }
