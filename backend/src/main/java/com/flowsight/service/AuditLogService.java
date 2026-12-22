@@ -5,14 +5,18 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.flowsight.entity.AuditLog;
 import com.flowsight.entity.User;
 import com.flowsight.repository.AuditLogRepository;
+import com.flowsight.security.ClientIpResolver;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 
@@ -35,8 +39,12 @@ public class AuditLogService {
     public static final String ACTION_PASSWORD_RESET_REQUESTED = "PASSWORD_RESET_REQUESTED";
     public static final String ACTION_PASSWORD_RESET_COMPLETED = "PASSWORD_RESET_COMPLETED";
 
+    static final Duration RETENTION = Duration.ofDays(365);
+
     private final AuditLogRepository auditLogRepository;
     private final ObjectMapper       objectMapper;
+
+    private final ClientIpResolver   clientIpResolver;
 
     // only present inside an HTTP request thread
     @Autowired(required = false)
@@ -88,16 +96,8 @@ public class AuditLogService {
 
     private String extractIpAddress() {
         if (currentRequest == null) return null;
-        try {
-            String forwarded = currentRequest.getHeader("X-Forwarded-For");
-            if (forwarded != null && !forwarded.isBlank()) {
-                // first IP is the original client
-                return forwarded.split(",")[0].trim();
-            }
-            return currentRequest.getRemoteAddr();
-        } catch (Exception e) {
-            return null;
-        }
+        String ip = clientIpResolver.resolve(currentRequest);
+        return ip.length() <= 45 ? ip : null; // column width; anything longer is not an address
     }
 
     private String extractUserAgent() {
@@ -109,6 +109,13 @@ public class AuditLogService {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    // The privacy policy promises a limited period for these records.
+    @Scheduled(fixedDelayString = "P1D")
+    public void purgeOld() {
+        int deleted = auditLogRepository.deleteOlderThan(Instant.now().minus(RETENTION));
+        if (deleted > 0) log.info("Purged {} audit entries older than {} days", deleted, RETENTION.toDays());
     }
 
     public org.springframework.data.domain.Page<AuditLog> list(

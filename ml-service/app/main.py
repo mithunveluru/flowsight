@@ -1,7 +1,8 @@
 import logging
 from typing import Any
 
-from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from app.auth import require_service_token
@@ -13,6 +14,9 @@ from app.registry import ModelRegistry, ModelVersion
 from app.runtime import CapabilityDisabled, NoActiveModel, PredictionFailed, Runtime
 
 log = logging.getLogger(__name__)
+
+# a 10 MB upload (the backend's limit) grows by a third as base64
+MAX_BODY_BYTES = 15 * 1024 * 1024
 
 
 class PredictResponse(BaseModel):
@@ -95,6 +99,17 @@ def create_app(
     app = FastAPI(title="FlowSight ML service", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = settings
     app.state.runtime = runtime
+
+    # FastAPI parses the body before the token check runs, so size is checked before either
+    @app.middleware("http")
+    async def limit_body(request: Request, call_next):
+        if request.method == "POST":
+            length = request.headers.get("content-length", "")
+            if not length.isdigit():
+                return JSONResponse({"detail": "Content-Length required"}, status_code=411)
+            if int(length) > MAX_BODY_BYTES:
+                return JSONResponse({"detail": "request too large"}, status_code=413)
+        return await call_next(request)
 
     @app.get("/health")
     def health() -> dict[str, Any]:
