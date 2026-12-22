@@ -203,6 +203,16 @@ and the last one is not the best of the three on DC. Its corpus gained phrases o
 `cases.csv` also tests (Apple billing, wallet loads, bare names), so that score is not independent.
 232 of the DC merchants share a name with a training place; without them the DC result is 0.785.
 
+The same held-out data was also sent through the public API of a running backend and ml-service, December
+2026 (one run, not gated):
+
+- 5,396 DC card rows imported as CSV: 34% shown a category, 0.784 of those right.
+- 60 bank accounts, moved forward 29 years so that today falls inside them: all 77 live standing orders
+  found, 4 of 137 patterns were irregular payments, and the 80% range held 0.817 of the income and
+  spending totals of the next three months. With under four months of history it held 0.556 (18 totals).
+- 60 of the 240 receipts, read by ml-service alone: total 0.683, date 0.867, merchant 0.533, currency
+  0.733. Totals accepted without asking were right 26 of 27 times.
+
 Limits: card data is institutional spending and merchant codes are noisy labels; the bank data is
 from the 1990s, has no merchant names, and only monthly payments; no set covers Indian receipts or UPI.
 
