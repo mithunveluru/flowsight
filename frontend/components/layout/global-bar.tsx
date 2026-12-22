@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Bell, LogOut, Menu as MenuIcon, Search, Settings, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,6 +20,8 @@ import { parseThemePreference } from "@/components/ui/theme-core";
 import { RECENT_RECEIPTS_SIZE, useRecentReceipts } from "@/features/receipts/hooks";
 import { countDrafts } from "@/features/today/logic";
 import { useAuthStore } from "@/store/auth";
+import { Breadcrumb } from "./breadcrumb";
+import { CaptureMenu } from "./capture-menu";
 import { Logo } from "./logo";
 import { RECEIPT_INBOX_HREF, SETTINGS_ITEM } from "./nav";
 import { useSignOut } from "./use-sign-out";
@@ -39,13 +42,14 @@ function useShortcutLabel(key: string): string {
   return label;
 }
 
-/** The 60px global bar: logo, search, assistant, notifications and the account menu. */
+/** The floating glass bar: where you are, search, assistant, capture, notifications and the account menu. */
 export function GlobalBar({ onOpenNav, onOpenSearch, onOpenAssistant, assistantOpen }: GlobalBarProps) {
   const searchKeys = useShortcutLabel("K");
   const askKeys = useShortcutLabel("J");
+  const pathname = usePathname();
 
   return (
-    <header className="flex h-bar shrink-0 items-center gap-2 bg-chrome px-3 sm:px-6 lg:px-8">
+    <header className="glass-bar flex h-bar items-center gap-2 rounded-lg px-3 sm:px-4 lg:pl-6">
       <Button
         variant="ghost"
         size="icon"
@@ -56,17 +60,18 @@ export function GlobalBar({ onOpenNav, onOpenSearch, onOpenAssistant, assistantO
         <MenuIcon className="!size-5" strokeWidth={1.75} aria-hidden="true" />
       </Button>
 
-      <Link href="/dashboard" aria-label="FlowSight home" className="flex shrink-0 items-center gap-2.5 rounded-sm coarse:-m-2.5 coarse:p-2.5">
+      <Link href="/dashboard" aria-label="FlowSight home" className="flex shrink-0 items-center gap-2.5 rounded-sm coarse:-m-2.5 coarse:p-2.5 lg:hidden">
         <Logo />
         <span className="hidden text-ty-link font-medium text-ink sm:inline">FlowSight</span>
       </Link>
+      <Breadcrumb />
 
       <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
         <button
           type="button"
           onClick={onOpenSearch}
           aria-keyshortcuts="Control+K Meta+K"
-          className="press inline-flex h-11 min-w-11 items-center gap-2 rounded-md px-3 text-sm text-ink-nav hover:bg-band-blue md:h-10 md:w-64 md:justify-start md:border md:border-input md:bg-canvas md:text-muted-foreground md:hover:bg-canvas md:hover:border-ink"
+          className="press inline-flex h-11 min-w-11 items-center gap-2 rounded-md px-3 text-sm text-ink-nav hover:bg-band-blue md:h-10 md:justify-start md:border md:border-[var(--glass-rule)] md:bg-[var(--glass-well)] md:text-muted-foreground md:hover:border-primary/40 md:hover:bg-[var(--glass-well)] xl:w-56"
         >
           <Search className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
           <span className="sr-only">Search and commands</span>
@@ -84,13 +89,14 @@ export function GlobalBar({ onOpenNav, onOpenSearch, onOpenAssistant, assistantO
           className="press inline-flex h-11 min-w-11 items-center gap-2 rounded-md px-3 text-sm text-ink-nav hover:bg-band-blue md:h-10"
         >
           <Sparkles className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-          <span className="sr-only lg:not-sr-only">Ask FlowSight</span>
-          <kbd className="kbd-hint hidden lg:inline-flex" aria-hidden="true">
+          <span className="sr-only xl:not-sr-only">Ask FlowSight</span>
+          <kbd className="kbd-hint hidden xl:inline-flex" aria-hidden="true">
             {askKeys}
           </kbd>
         </button>
 
         <Notifications />
+        {pathname !== "/dashboard" && <CaptureMenu className="hidden lg:inline-flex" />}
         <AccountMenu />
       </div>
     </header>
@@ -150,7 +156,7 @@ function AccountMenu() {
         >
           <span
             aria-hidden="true"
-            className="flex h-8 w-8 select-none items-center justify-center rounded-md bg-primary text-xs font-medium text-primary-foreground"
+            className="flex h-8 w-8 select-none items-center justify-center rounded-full bg-gradient-to-br from-primary to-primary-hover text-xs font-medium text-primary-foreground"
           >
             {initials}
           </span>

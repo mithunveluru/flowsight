@@ -15,7 +15,7 @@ const [primary] = captureActions;
  */
 export function CaptureMenu({ compact, className }: { compact?: boolean; className?: string }) {
   const segment =
-    "press inline-flex h-9 coarse:h-11 items-center gap-1.5 bg-primary text-sm font-medium text-primary-foreground hover:bg-primary-hover active:bg-primary-pressed";
+    "press btn-fill inline-flex h-9 coarse:h-11 items-center gap-1.5 bg-primary text-sm font-medium text-primary-foreground hover:bg-primary-hover active:bg-primary-pressed";
 
   return (
     <div className={cn("inline-flex shrink-0 items-stretch", className)}>

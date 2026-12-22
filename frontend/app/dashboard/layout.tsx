@@ -39,15 +39,14 @@ export default function DashboardLayout({
 
 function DashboardSkeleton() {
   return (
-    <div className="flex h-screen flex-col bg-background">
-      <div className="h-bar bg-chrome" />
-      <div className="h-10" />
-      <div className="h-11 border-b border-border" />
-      <div className="flex-1 p-8 lg:p-12">
-        <div className="skeleton mb-6 h-8 w-48 rounded-md" />
+    <div className="flex h-dvh gap-3 p-2 lg:p-3">
+      <div className="glass hidden w-sidebar rounded-lg lg:block" />
+      <div className="flex-1">
+        <div className="glass h-bar rounded-lg" />
+        <div className="skeleton my-6 h-28 rounded-lg" />
         <div className="grid gap-4 md:grid-cols-3">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="skeleton h-28 rounded-md" />
+            <div key={i} className="skeleton h-28 rounded-lg" />
           ))}
         </div>
       </div>
