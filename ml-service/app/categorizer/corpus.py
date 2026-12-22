@@ -244,7 +244,7 @@ BRANDS = {
                "Budget Rent A Car", "Hertz KSA"],
     },
     "SUBSCRIPTIONS": {
-        "*": ["Adobe", "Microsoft 365", "Google One", "Google Workspace", "iCloud Storage", "Dropbox", "Notion",
+        "*": ["Apple.com/Bill", "Adobe", "Microsoft 365", "Google One", "Google Workspace", "iCloud Storage", "Dropbox", "Notion",
               "Canva", "OpenAI ChatGPT", "GitHub", "AWS", "Google Cloud", "DigitalOcean", "Zoom", "Slack",
               "Grammarly", "LinkedIn Premium", "1Password", "NordVPN", "Evernote", "Figma", "Medium", "Substack",
               "Bloomberg", "The Economist", "Duolingo Plus", "Headspace", "Calm", "Strava", "Todoist",
@@ -467,7 +467,10 @@ EXTRA = {
         "IN": ["UPI/DR/{ref}/{PERSON}/{bank4}/{pvpa}/Sent", "IMPS/P2A/{ref}/{PERSON}", "NEFT DR-{ifsc}-{PERSON}-{ref}",
                "TRANSFER TO {PERSON}", "UPI/CR/{ref}/{PERSON}/{bank4}/{pvpa}/Received", "SELF TRANSFER TO SAVINGS",
                "ADD MONEY TO {wallet} WALLET", "IMPS-{ref}-{PERSON}-{bankname}", "UPI-{PERSON}-{pvpa}-{ifsc}-{ref}-SENT",
-               "FUND TRANSFER TO OWN ACCOUNT", "MOB BANKING TRANSFER {PERSON}", "RTGS DR-{ifsc}-{PERSON}"],
+               "FUND TRANSFER TO OWN ACCOUNT", "MOB BANKING TRANSFER {PERSON}", "RTGS DR-{ifsc}-{PERSON}",
+               # what is left of a UPI line once the backend has dropped the channel and reference
+               "/ /{PERSON}/{bank4}", "/{PERSON}/{bank4}/{pvpa}", "{PERSON}",
+               "WALLET LOAD {wallet}", "{wallet} TOP UP", "LOADED TO {wallet} WALLET"],
         "US": ["ZELLE TO {PERSON} ON {md} REF # {ref}", "ZELLE FROM {PERSON}", "VENMO PAYMENT {ref}", "VENMO CASHOUT",
                "CASH APP*{PERSON}", "ONLINE TRANSFER TO SAV ...{last4}", "TRANSFER FROM CHK {last4}",
                "WIRE TRANSFER TO {PERSON}", "REMITLY", "WESTERN UNION", "PAYPAL TRANSFER", "APPLE CASH SENT MONEY",
@@ -635,6 +638,8 @@ def _finish(rng, category, region, description, name, descriptor, group, credit)
 
 def _descriptor(rng, name):
     text = name.upper().replace("'", "")
+    if "+" in text and rng.random() < 0.5:  # many banks cannot print a plus sign
+        text = text.replace("+", " PLUS")
     roll = rng.random()
     if roll < 0.12:
         text = text.replace(" ", "")
