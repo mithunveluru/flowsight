@@ -160,4 +160,12 @@ class ReceiptReconcilerTest {
         // a receipt that prints no decimals keeps its whole-number total
         assertThat(reconcile(pass("TEA STALL", "Total 45")).value()).isEqualByComparingTo("45");
     }
+
+    @Test
+    void theRoundedBillWinsAndALostDecimalPointIsRecovered() {
+        assertThat(reconcile(pass("KEDAI ABC", "Total (Inclusive of GST) 23.79", "Rounding Adj 0.01", "Total 23.80")).value())
+            .isEqualByComparingTo("23.80");
+        assertThat(reconcile(pass("KEDAI ABC", "Buku 65.70", "TOTAL 6570", "CASH 6570"),
+            pass("KEDAI ABC", "Buku 65.70", "TOTAL 65.70", "CASH 6570")).value()).isEqualByComparingTo("65.70");
+    }
 }

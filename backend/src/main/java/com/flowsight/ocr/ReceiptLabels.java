@@ -4,6 +4,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * Classifies the label of a receipt line by whole tokens, never by substring, so "Total Items",
@@ -43,6 +44,11 @@ public final class ReceiptLabels {
         "total before tax", "taxable amount", "taxable value", "amount excl vat", "total ex vat", "net sales",
         "\u0627\u0644\u0645\u062C\u0645\u0648\u0639 \u0627\u0644\u0641\u0631\u0639\u064A");
 
+    // "Total (Inclusive of GST)" is the bill, "Total Excluding GST" is not. Loose on purpose: OCR reads
+    // "Inci." and "Exctuding". "Total includes 6% GST 2.20" states a tax amount and must not match.
+    private static final Pattern TOTAL_WITH_TAX = Pattern.compile("\\btotal\\b.*\\b(?:inc|incl|inci|including|inc\\w*ive)\\b");
+    private static final Pattern TOTAL_BEFORE_TAX = Pattern.compile("\\btotal\\b.*\\bex(?:c\\w*)?\\b");
+
     private ReceiptLabels() {
     }
 
@@ -65,10 +71,15 @@ public final class ReceiptLabels {
         if (has(t, "tendered", "tender", "received")) return Kind.TENDERED;
         if (has(t, "change") && !has(t, "exchange")) return Kind.CHANGE;
         if (has(t, "saved", "savings", "saving")) return Kind.SAVINGS;
+        if (containsPhrase(joined, "total rounded", "rounded total")) return Kind.GRAND_TOTAL;
         if (containsPhrase(joined, "round off", "roundoff", "rounding", "round", "rnd off", "rounded")) return Kind.ROUND_OFF;
         if (has(t, "tip", "tips", "gratuity")) return Kind.TIP;
         if (containsPhrase(joined, SUBTOTAL_PHRASES)) return Kind.SUBTOTAL;
         if (containsPhrase(joined, GRAND_PHRASES)) return Kind.GRAND_TOTAL;
+        if (t.stream().anyMatch(TAX_WORDS::contains)) {
+            if (TOTAL_BEFORE_TAX.matcher(joined).find()) return Kind.SUBTOTAL;
+            if (TOTAL_WITH_TAX.matcher(joined).find()) return Kind.GRAND_TOTAL;
+        }
         if (has(t, "total", "tot") && t.stream().anyMatch(TAX_WORDS::contains)) return Kind.TAX_TOTAL;
         if (has(t, "service") || containsPhrase(joined, "svc chg", "svc charge")) return Kind.SERVICE_CHARGE;
         if (has(t, "discount", "disc", "coupon", "promo", "offer", "less", "voucher")) return Kind.DISCOUNT;
