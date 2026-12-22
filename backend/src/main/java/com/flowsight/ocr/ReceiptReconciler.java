@@ -53,6 +53,7 @@ public class ReceiptReconciler {
         boolean arithmetic;
         boolean derived;
         boolean lastTotal;
+        boolean suspect; // every line it was read from is doubtful, see AmountLine.suspect
         String label;
         String arithmeticBasis;
         int arithmeticPass = -1;
@@ -75,6 +76,7 @@ public class ReceiptReconciler {
             // what the customer actually paid is the transaction amount, tip included
             if (payment) s += 0.40;
             if (lastTotal) s += 0.04;
+            if (suspect && !arithmetic) s -= 0.35;
             s += 0.03 * Math.min(2, passes.size() - 1);
             return s;
         }
@@ -108,12 +110,14 @@ public class ReceiptReconciler {
             Components c = components(p);
             List<ReceiptTextParser.AmountLine> totals = p.amounts().stream()
                 .filter(a -> a.kind().isTotal() && a.value().signum() > 0).toList();
-            int lastTotalIndex = totals.stream().mapToInt(ReceiptTextParser.AmountLine::index).max().orElse(-1);
+            int lastTotalIndex = totals.stream().filter(a -> !a.suspect()).mapToInt(ReceiptTextParser.AmountLine::index).max().orElse(-1);
             components.add(c);
             totalsByPass.add(totals);
 
             for (ReceiptTextParser.AmountLine a : totals) {
                 Evidence e = evidence.computeIfAbsent(key(a.value()), x -> new Evidence(scale(a.value())));
+                boolean seen = e.labelled || e.payment;
+                e.suspect = a.suspect() && (e.suspect || !seen);
                 e.labelled = true;
                 // cash minus change already pointed at this value: that is payment evidence
                 if (e.derived) e.payment = true;
@@ -233,7 +237,7 @@ public class ReceiptReconciler {
         else if (e.labelled) c = 0.55;
         else c = 0.45;
         if (e.passes.size() > 1 && c < 0.98) c = Math.min(0.99, c + 0.02);
-        return c;
+        return e.suspect && !e.arithmetic ? Math.min(c, 0.45) : c;
     }
 
     private static int disagreeingPasses(BigDecimal value, List<ReceiptTextParser.Parsed> passes) {
@@ -355,7 +359,7 @@ public class ReceiptReconciler {
             }
         }
         String label = normalized.substring(0, cut)
-            .replaceAll("(?i)[\\s:@*#=(\\-]*(?:Rs\\.?|INR|SAR|AED|USD|SR|[$₹€£])?[\\s:.@*#=(\\-]*$", "")
+            .replaceAll("(?i)[\\s:@*#=(\\-]*(?:Rs\\.?|INR|SAR|AED|USD|MYR|SR|RM|[$₹€£])?[\\s:.@*#=(\\-]*$", "")
             .trim();
         return label.isEmpty() ? null : label;
     }

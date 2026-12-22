@@ -48,7 +48,7 @@ public class ReceiptExtractionService {
     public static final String PROVIDER_LLM = "RECEIPT_OCR_SERVICE";
     public static final String PROVIDER_TESSERACT = "TESSERACT";
 
-    private static final Set<String> CURRENCIES = Set.of("INR", "SAR", "AED", "USD", "EUR", "GBP");
+    private static final Set<String> CURRENCIES = Set.of("INR", "SAR", "AED", "USD", "EUR", "GBP", "MYR");
 
     private final MlClient mlClient;
     private final ReceiptOcrClientService receiptOcrClient;

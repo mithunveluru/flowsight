@@ -20,7 +20,8 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 public class ReceiptTextParser {
 
-    public record AmountLine(ReceiptLabels.Kind kind, String text, BigDecimal value, int index) {
+    /** suspect: a whole number or a tax-table row standing where a total should be. */
+    public record AmountLine(ReceiptLabels.Kind kind, String text, BigDecimal value, int index, boolean suspect) {
     }
 
     public record Item(String name, Integer quantity, BigDecimal unitPrice, BigDecimal amount, int index) {
@@ -72,6 +73,11 @@ public class ReceiptTextParser {
             AmountLine a = amountLine(lines.get(i), i);
             if (a != null) amounts.add(a);
         }
+        // whole numbers are normal totals where the receipt prints no decimals at all
+        if (amounts.stream().noneMatch(a -> a.kind() == ReceiptLabels.Kind.OTHER && !a.suspect())) {
+            amounts.replaceAll(a -> new AmountLine(a.kind(), a.text(), a.value(), a.index(),
+                a.suspect() && decimals(MoneyParser.findAmounts(a.text())) >= 2));
+        }
         double meanConfidence = document.getLines().stream().mapToDouble(OcrLine::getConfidence).average().orElse(0.0);
         return new Parsed(lines, amounts, items(lines, amounts), merchant, currency, date, meanConfidence);
     }
@@ -95,7 +101,13 @@ public class ReceiptTextParser {
         }
         if (chosen == null) return null;
         BigDecimal value = chosen.negative() ? chosen.value().negate() : chosen.value();
-        return new AmountLine(kind, line, value, index);
+        // "Total 21.00 1.26" is the foot of a tax table: net and tax, neither of them the total
+        boolean tableRow = kind.isTotal() && decimals(found) >= 2;
+        return new AmountLine(kind, line, value, index, tableRow || !chosen.twoDecimals());
+    }
+
+    private static long decimals(List<MoneyParser.Amount> amounts) {
+        return amounts.stream().filter(MoneyParser.Amount::twoDecimals).count();
     }
 
     // product lines: priced, unlabelled lines above the first summary or total line

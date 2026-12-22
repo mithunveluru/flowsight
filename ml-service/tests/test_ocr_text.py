@@ -65,3 +65,10 @@ def test_read_pass_items_and_merchant():
     assert p.merchant[0] == "CROMA"
     assert [(i.name, i.quantity, i.amount) for i in p.items] == [
         ("Samsung 55in TV", 1, Decimal("54990.00")), ("Maggi 12 Pack", 2, Decimal("336.00"))]
+
+
+def test_malaysian_receipt_header_currency_and_amounts():
+    r = read_pass(lines("TAX INVOICE", "LOT 7, JALAN KAPAR", "SYARIKAT MAJU SDN BHD", "03/04/2018", "Total RM65.70"))
+    assert r.merchant[0].upper().startswith("SYARIKAT MAJU")
+    assert r.currency[0] == "MYR" and find_date([l.text for l in r.lines], "MYR", date(2026, 1, 15)).value == date(2018, 4, 3)
+    assert r.amounts[-1].value == Decimal("65.70") and not r.amounts[-1].suspect

@@ -40,6 +40,7 @@ class Evidence:
     arithmetic: str | None = None
     derived: bool = False
     last_total: bool = False
+    suspect: bool = False  # every line it was read from is doubtful, see AmountLine.suspect
     label: str | None = None
     passes: set = field(default_factory=set)
     sources: set = field(default_factory=set)
@@ -50,6 +51,7 @@ class Evidence:
     def score(self) -> float:
         s = (0.40 if self.arithmetic else 0) + (0.25 if self.grand else 0.18 if self.labelled else 0)
         s += (0.40 if self.payment else 0) + (0.04 if self.last_total else 0)
+        s -= 0.35 if self.suspect and not self.arithmetic else 0
         return s + 0.03 * min(2, len(self.passes) - 1) + (0.10 if "vision" in self.sources else 0)
 
     def basis(self) -> str:
@@ -88,7 +90,7 @@ def confidence_of(e: Evidence) -> float:
         c = 0.45
     if len(e.passes) > 1 and c < 0.98:
         c = min(0.99, c + 0.02)
-    return c
+    return min(c, 0.45) if e.suspect and not e.arithmetic else c
 
 
 @dataclass
@@ -175,11 +177,13 @@ def reconcile(passes: list[Parsed], vision_total: Decimal | None = None) -> Tota
     for k, p in enumerate(passes):
         c = components(p)
         totals = [a for a in p.amounts if a.kind in TOTAL_KINDS and a.value > 0]
-        last = max((a.index for a in totals), default=-1)
+        last = max((a.index for a in totals if not a.suspect), default=-1)
         comps.append(c)
         totals_by_pass.append([a.value for a in totals])
         for a in totals:
+            seen = a.value in ev and not ev[a.value].derived
             e = get(a.value)
+            e.suspect = a.suspect and (e.suspect or not seen)
             if e.derived:
                 e.payment = True
             e.labelled, e.derived = True, False

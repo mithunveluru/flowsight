@@ -43,3 +43,11 @@ def test_vision_total_only_counts_when_tesseract_read_it():
 def test_nothing_and_tolerance():
     assert reconcile([p("SHOP", "Thank you")]).value is None
     assert tolerance(0) == 0 and tolerance(2) == Decimal("0.02")
+
+
+def test_quantity_rows_and_tax_tables_do_not_pass_for_the_total():
+    r = reconcile([p("KEDAI ABC", "Nasi Lemak 21.00", "Teh Ais 1.26", "Total Qty 5", "Total RM22.26", "GST Summary",
+                     "Total 21.00 1.26")])
+    assert r.value == Decimal("22.26")
+    # a receipt that prints no decimals keeps its whole-number total
+    assert reconcile([p("TEA STALL", "Total 45")]).value == Decimal("45")

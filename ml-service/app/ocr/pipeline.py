@@ -119,7 +119,7 @@ def assemble(parsed: list[Parsed], total: TotalResult, primary: Parsed, reading,
     if len(codes) > 1:
         cur = (cur[0], min(cur[1], 0.5))
     currency_field = _field(cur[1], "cues") if cur[0] else MISSING
-    if not cur[0] and reading and reading.currency and reading.currency.upper() in {"INR", "SAR", "AED", "USD", "EUR", "GBP"}:
+    if not cur[0] and reading and reading.currency and reading.currency.upper() in {"INR", "SAR", "AED", "USD", "EUR", "GBP", "MYR"}:
         cur = (reading.currency.upper(), 0.6)
         currency_field = _field(0.6, "vision")
 
