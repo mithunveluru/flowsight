@@ -1,7 +1,7 @@
 "use client";
 
 import { TitleRow } from "@/components/layout/title-row";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Activity,
@@ -13,9 +13,16 @@ import {
   Palette,
   Receipt,
   Shield,
+  Trash2,
   User as UserIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
+} from "@/components/ui/dialog";
+import { Field as LabelledField } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { ErrorState } from "@/components/ui/states";
 import { ThemeToggle } from "@/components/ui/theme";
 import { Reveal } from "@/components/motion/css-motion";
 import { Surface } from "@/components/insight/page-kit";
@@ -28,6 +35,7 @@ import type {
 } from "@/features/account/types";
 import { useAuthStore } from "@/store/auth";
 import { authApi } from "@/features/auth/api";
+import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 function fmtDate(iso: string) {
@@ -65,14 +73,15 @@ export default function SettingsPage() {
   const [account, setAccount] = useState<Account | null>(null);
   const [auditLog, setAuditLog] = useState<AuditLogPage | null>(null);
   const [auditPage, setAuditPage] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setFailed(false);
     Promise.all([accountApi.get(), accountApi.getAuditLog(0)])
       .then(([a, l]) => { setAccount(a); setAuditLog(l); })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+      .catch(() => setFailed(true));
   }, []);
+  useEffect(load, [load]);
 
   useEffect(() => {
     if (auditPage === 0) return;
@@ -97,7 +106,9 @@ export default function SettingsPage() {
 
       <AppearanceCard />
 
-      {loading || !account ? (
+      {failed ? (
+        <ErrorState title="Your account details did not load" onRetry={load} />
+      ) : !account ? (
         <LoadingSkeleton />
       ) : (
         <>
@@ -108,6 +119,7 @@ export default function SettingsPage() {
             currentPage={auditPage}
             onPageChange={setAuditPage}
           />
+          <DeleteAccountCard onDeleted={() => { clearAuth(); router.replace("/"); }} />
         </>
       )}
     </div>
@@ -133,6 +145,61 @@ function ProfileCard({ account, onSignOut }: { account: Account; onSignOut: () =
           Sign out
         </Button>
       </div>
+    </Card>
+  );
+}
+
+function DeleteAccountCard({ onDeleted }: { onDeleted: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!password) return setError("Enter your password to delete the account");
+    setBusy(true);
+    setError(undefined);
+    try {
+      await accountApi.deleteAccount(password);
+      onDeleted();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "The account could not be deleted. Please try again.");
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card
+      icon={<Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />}
+      title="Delete account"
+      description="Permanently removes your account, transactions, receipts, budgets, goals and reports."
+    >
+      <Dialog open={open} onOpenChange={(next) => { setOpen(next); setPassword(""); setError(undefined); }}>
+        <DialogTrigger asChild>
+          <Button variant="destructive" size="sm" className="coarse:h-11">Delete account</Button>
+        </DialogTrigger>
+        <DialogContent>
+          <form onSubmit={submit} noValidate>
+            <DialogHeader>
+              <DialogTitle>Delete your account?</DialogTitle>
+              <DialogDescription>
+                Everything is removed at once and cannot be brought back. Export your transactions first if you want a copy.
+              </DialogDescription>
+            </DialogHeader>
+            <LabelledField label="Password" error={error} className="mt-sp-giant">
+              <Input type="password" autoComplete="current-password" value={password}
+                onChange={(e) => setPassword(e.target.value)} />
+            </LabelledField>
+            <DialogFooter>
+              <DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose>
+              <Button type="submit" variant="destructive" disabled={busy}>
+                {busy ? "Deleting" : "Delete everything"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }

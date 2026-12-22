@@ -188,9 +188,10 @@ const sections: LegalSection[] = [
     body: (
       <p>
         We keep your data while your account is active so the service works. You can delete individual
-        transactions, receipts, budgets, and goals at any time. If you want your entire account and
-        data deleted, contact us and we will remove it. Security audit logs may be retained for a
-        limited period for abuse prevention.
+        transactions, receipts, budgets, and goals at any time. Deleting your account in Settings
+        removes it and everything in it at once, including receipt images, reports, and your entries in
+        the security audit log. Otherwise audit log entries are deleted after one year. Copies in
+        database backups disappear as those backups expire.
       </p>
     ),
   },
@@ -204,7 +205,7 @@ const sections: LegalSection[] = [
           <li>Access and review the data in your account.</li>
           <li>Correct or update your transactions and profile.</li>
           <li>Export your transactions as a CSV file.</li>
-          <li>Delete individual records, or request deletion of your whole account.</li>
+          <li>Delete individual records, or your whole account, from inside the app.</li>
         </ul>
       </>
     ),
@@ -240,6 +241,10 @@ const sections: LegalSection[] = [
           <li>Cloud hosting for the application and database.</li>
           <li>A transactional email provider to deliver messages such as password resets.</li>
           <li>An OCR service for receipt extraction, when configured (receipt images are sent to it).</li>
+          <li>
+            An AI language model provider, when configured, to name unclear merchants and answer questions you ask
+            the assistant. Personal identifiers such as emails, phone numbers and card numbers are removed first.
+          </li>
         </ul>
         <p>
           These providers process data only to perform their function for us. We do not sell or share

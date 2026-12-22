@@ -57,4 +57,7 @@ public interface ReceiptRepository extends JpaRepository<Receipt, UUID> {
         @Param("year") int year,
         @Param("month") int month
     );
+
+    @Query("SELECT e.filePath FROM Receipt e WHERE e.user.id = :userId AND e.filePath IS NOT NULL")
+    List<String> findFilesByUserId(@Param("userId") UUID userId);
 }

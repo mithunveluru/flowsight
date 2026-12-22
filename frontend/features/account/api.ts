@@ -9,4 +9,7 @@ export const accountApi = {
       `/api/v1/account/audit-log?page=${page}&size=${size}`,
       { auth: true }
     ),
+
+  deleteAccount: (password: string) =>
+    api.post<void>("/api/v1/account/delete", { password }, { auth: true }),
 };
