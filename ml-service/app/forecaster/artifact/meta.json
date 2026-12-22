@@ -1,4 +1,9 @@
 {
+ "short_history_widening": {
+  "sha256": "4cb747a59433db77b8c33a783f40f11a929a34c8fa58a92eee00c774972e2140",
+  "source": "PKDD'99 Berka bank accounts (eval/real/prepare.py)",
+  "users": 300
+ },
  "training_data": {
   "errors": 305084,
   "origins": 5613,
@@ -6,5 +11,5 @@
   "source": "eval/forecast/generate.py --users 400 --seed 7 (synthetic)",
   "users": 400
  },
- "version": "priors-2026-10"
+ "version": "priors-2026-12"
 }

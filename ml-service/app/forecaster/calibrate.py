@@ -1,12 +1,16 @@
 """Fit the forecaster's global interval priors on synthetic histories.
 
   python3 eval/forecast/generate.py --out /tmp/train.jsonl --users 400 --seed 7
-  python3 -m app.forecaster.calibrate /tmp/train.jsonl --out app/forecaster/artifact
+  python3 eval/real/prepare.py --raw eval/out/real-raw --out eval/out/real      # real bank accounts, see eval/README.md
+  python3 -m app.forecaster.calibrate /tmp/train.jsonl --widen eval/out/real/forecast-train.jsonl --out app/forecaster/artifact
 
 Replays every user at the generator's rolling origins and records the scaled forecast error
 (actual - point) / scale per (series kind, months of history, step). Pass one stores the median
 absolute error per key; pass two applies each user's own shrunk error factor and stores the
 2.5/10/90/97.5% quantiles of the remaining error. The eval set uses a different generator seed.
+Synthetic users are more regular than real ones, which shows most when there is little history to
+measure a user's own errors: with --widen, ranges for up to WIDEN_MONTHS months of history also
+cover the errors seen on real accounts (none of them in the real-data eval).
 Writes priors.json and meta.json; copy priors.json to the backend's
 src/main/resources/com/flowsight/ml/forecast/ as well.
 """
@@ -24,6 +28,7 @@ STEPS = 4
 KINDS = ("income", "spend", "category", "net")
 BUCKETS = ("0", "1", "2", "3", "4-6", "7-12", "13+")
 QUANTILES = (0.025, 0.1, 0.9, 0.975)
+WIDEN_MONTHS = ("0", "1", "2", "3")
 
 
 def _month_totals(tx):
@@ -76,25 +81,41 @@ def grouped(errs):
     return {k: sorted(v) for k, v in sorted(by.items())}
 
 
-def calibrate(histories, version):
+def widen(priors, real):
+    """Moves each short-history quantile outwards, never inwards, to the one real accounts show."""
+    for key, v in grouped(errors(real, Priors({"mad": priors["mad"]}))).items():
+        if key.split("|")[1] in WIDEN_MONTHS:
+            q = priors["q"][key]
+            for p in QUANTILES:
+                outer = min if p < 0.5 else max
+                q[str(p)] = outer(q[str(p)], round(quantile(v, p), 6))
+
+
+def calibrate(histories, version, real=()):
     first = grouped(errors(histories))
     mad = {k: round(quantile(sorted(abs(e) for e in v), 0.5), 6) for k, v in first.items()}
     second = grouped(errors(histories, Priors({"version": version, "mad": mad})))
     q = {k: {str(p): round(quantile(v, p), 6) for p in QUANTILES} for k, v in second.items()}
     counts = {k: len(v) for k, v in second.items()}
-    return {"version": version, "q": q, "mad": mad}, counts
+    priors = {"version": version, "q": q, "mad": mad}
+    if real:
+        widen(priors, real)
+    return priors, counts
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("histories")
     ap.add_argument("--out", required=True)
-    ap.add_argument("--version", default="priors-2026-10")
+    ap.add_argument("--widen", type=Path, help="real accounts, same format, for short-history ranges")
+    ap.add_argument("--version", default="priors-2026-12")
     ap.add_argument("--source", default="eval/forecast/generate.py --users 400 --seed 7 (synthetic)")
     args = ap.parse_args(argv)
     raw = Path(args.histories).read_bytes()
-    histories = [json.loads(line) for line in raw.decode("utf-8").splitlines() if line.strip()]
-    priors, counts = calibrate(histories, args.version)
+    real_raw = args.widen.read_bytes() if args.widen else b""
+    histories, real = ([json.loads(line) for line in data.decode("utf-8").splitlines() if line.strip()]
+                       for data in (raw, real_raw))
+    priors, counts = calibrate(histories, args.version, real)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     (out / PRIORS).write_text(json.dumps(priors, indent=1, sort_keys=True) + "\n", encoding="utf-8")
@@ -102,6 +123,9 @@ def main(argv=None):
         "source": args.source, "users": len(histories),
         "origins": sum(len(h["origins"]) for h in histories), "errors": sum(counts.values()),
         "sha256": hashlib.sha256(raw).hexdigest()}}
+    if real:
+        meta["short_history_widening"] = {"source": "PKDD'99 Berka bank accounts (eval/real/prepare.py)",
+                                          "users": len(real), "sha256": hashlib.sha256(real_raw).hexdigest()}
     (out / "meta.json").write_text(json.dumps(meta, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     print(f"priors {args.version}: {len(counts)} keys from {meta['training_data']['errors']} errors")
     return 0
