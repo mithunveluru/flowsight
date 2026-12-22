@@ -179,7 +179,7 @@ public class GlobalExceptionHandler {
                     .status(status.value())
                     .error(status.getReasonPhrase())
                     .message(status == HttpStatus.PAYLOAD_TOO_LARGE
-                        ? "That file is too large. The limit is 10 MB."
+                        ? "That file is too large."
                         : status.getReasonPhrase())
                     .timestamp(Instant.now())
                     .build());
