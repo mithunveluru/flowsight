@@ -294,8 +294,9 @@ _ADDRESS_LINE = re.compile(r"^\W*(?:(?:lot|plot|shop|unit|block|blk|no|h\.?\s?no
                            r"|(?:jalan|jln|taman|tmn|kampung|kg|lorong|persiaran|wisma|bandar)\b)", re.I)
 _DOCUMENT_TITLE = re.compile(r"^\W*(?:(?:simplified|full|retail|sales)\s+)?(?:tax\s+invoi\w+|invoi\w+|receipt|cash\s+(?:bill|memo))\b"
                              r"|\b(?:qty|quantity)\b|^\W*item\b.*\btotal\b|\bnot\s+a\s+receipt\b", re.I)
-_BUSINESS_FORM = re.compile(r"\b(?:sdn\.?\s*bhd|bhd|pvt\.?|private\s+limited|ltd|limited|l\.?l\.?c|llp|inc|enterprises?|"
-                            r"restaurants?|restoran|cafe|stores?|mart|supermarket|hypermarket|pharmacy|bakery|trading)\b", re.I)
+_COMPANY_FORM = re.compile(r"\b(?:sdn\.?\s*bhd|bhd|pvt\.?|private\s+limited|ltd|limited|l\.?l\.?c|llp|inc)\b", re.I)
+# weaker: a tagline can hold one too ("Fine Dining Restaurant")
+_SHOP_WORD = re.compile(r"\b(?:enterprises?|restaurants?|restoran|cafe|stores?|mart|supermarket|hypermarket|pharmacy|bakery|trading)\b", re.I)
 _ID_NOISE = re.compile(r"GSTIN|GTIN|\bGST\b|\bCIN\b|\bPAN\b|\bTIN\b|\bEIN\b|\bTRN\b|VAT\s+(?:REG|NO)|Tel\s*:|Ph\s*:|"
                        r"Fax\s*:|@|www\.|http|[0-9]{10,}", re.I)
 _KEY_VALUE = re.compile(r"^\s*[A-Za-z\u0600-\u06FF][A-Za-z\u0600-\u06FF .#]{0,18}[:!]\s*\S")
@@ -347,8 +348,10 @@ def merchant_score(line: Line, rel_top: float, median_height: float) -> float:
     s += min(1.0, line.confidence) * 0.30
     if median_height and line.height >= 1.2 * median_height:
         s += 0.15
-    if _BUSINESS_FORM.search(text):
+    if _COMPANY_FORM.search(text):
         s += 0.20
+    elif _SHOP_WORD.search(text):
+        s += 0.10
     letters = [c for c in text if c.isalpha()]
     if len(letters) < 4 and line.confidence < 0.85:
         return 0.0  # a logo read as a few stray letters
