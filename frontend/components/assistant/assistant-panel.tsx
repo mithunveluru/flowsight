@@ -68,8 +68,13 @@ function AssistantBody({ onClose }: { onClose: () => void }) {
   const inputRef = React.useRef<HTMLTextAreaElement>(null);
   const endRef = React.useRef<HTMLDivElement>(null);
 
-  React.useEffect(() => inputRef.current?.focus(), []);
-  React.useEffect(() => endRef.current?.scrollIntoView?.({ block: "end" }), [exchanges]);
+  React.useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
+  // braces matter: newer Chrome returns a promise here, and React would call it as the cleanup
+  React.useEffect(() => {
+    endRef.current?.scrollIntoView?.({ block: "end" });
+  }, [exchanges]);
 
   const submit = (q: string) => {
     if (!q.trim() || busy) return;
