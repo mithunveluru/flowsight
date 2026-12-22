@@ -262,6 +262,9 @@ public class MerchantExtractor {
             score += 0.05;
         }
 
+        // on real receipts a line read below this names the merchant one time in six: ask instead
+        if (line.getConfidence() < 0.6) score *= 0.6;
+
         return GENERIC.containsAll(ReceiptLabels.tokens(text)) ? score / 2 : score;
     }
 
