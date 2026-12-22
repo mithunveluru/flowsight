@@ -1,5 +1,6 @@
 package com.flowsight.analytics;
 
+import com.flowsight.entity.TransactionCategory;
 import lombok.Builder;
 import lombok.RequiredArgsConstructor;
 import lombok.Value;
@@ -14,6 +15,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -46,7 +48,7 @@ public class CsvParserService {
         List<CsvRow> rows = new ArrayList<>();
         List<String> errors = new ArrayList<>();
 
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(file.getInputStream()));
+        try (BufferedReader reader = openWithoutByteOrderMark(file);
              CSVParser parser = CSVFormat.DEFAULT
                  .builder()
                  .setHeader()
@@ -70,6 +72,15 @@ public class CsvParserService {
         }
 
         return new ParseResult(rows, errors);
+    }
+
+    // Excel's "CSV UTF-8" starts with a byte-order mark, which would become part of the first header
+    private BufferedReader openWithoutByteOrderMark(MultipartFile file) throws IOException {
+        BufferedReader reader = new BufferedReader(
+            new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8));
+        reader.mark(1);
+        if (reader.read() != '\uFEFF') reader.reset();
+        return reader;
     }
 
     private void parseExplicitAmount(CSVParser parser,
@@ -116,6 +127,7 @@ public class CsvParserService {
             .amount(r.amount)
             .isDebit(r.isDebit)
             .merchant(merchant)
+            .category(parseCategory(get(record, findHeader(record, "category"))))
             .rawText(record.toString())
             .build();
     }
@@ -162,6 +174,16 @@ public class CsvParserService {
         if (t.equals("credit") || t.equals("cr") || t.equals("c") || t.equals("deposit")
             || t.equals("income") || t.equals("in")) return false;
         return defaultDebit;
+    }
+
+    // our own names only (as exported or as shown in the app); a bank's other labels are ignored
+    private TransactionCategory parseCategory(String raw) {
+        if (raw == null) return null;
+        for (TransactionCategory c : TransactionCategory.values()) {
+            if (c != TransactionCategory.UNCATEGORIZED
+                && (c.name().equalsIgnoreCase(raw) || c.getDisplayName().equalsIgnoreCase(raw))) return c;
+        }
+        return null;
     }
 
     // strict: throws on unparseable so the row is rejected, not silently zeroed
@@ -272,6 +294,7 @@ public class CsvParserService {
         BigDecimal amount;
         boolean isDebit;
         String merchant;
+        TransactionCategory category; // named by the file, null when absent or unknown
         String rawText;
     }
 

@@ -219,6 +219,45 @@ class CsvIngestionRegressionTest {
         assertThat(saved.get(0).getConfidenceScore()).isNotNull();
     }
 
+    // Excel's "CSV UTF-8" starts with a byte-order mark, which used to hide the date column
+
+    @Test
+    void importCsv_readsAFileThatStartsWithAByteOrderMark() throws Exception {
+        String csv = "\uFEFFDate,Description,Amount,Type\n2026-04-01,Café Zoë,250,DEBIT\n";
+        MockMultipartFile file = new MockMultipartFile(
+            "file", "excel.csv", "text/csv", csv.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+
+        BulkImportResult result = transactionService.importCsv(file, testUser.getId());
+
+        assertThat(result.getErrors()).isEmpty();
+        assertThat(result.getImported()).isEqualTo(1);
+    }
+
+    @Test
+    void importCsv_keepsACategoryTheFileNames_andIgnoresOnesItDoesNotKnow() throws Exception {
+        // the first value is what our own export writes, the second is the name people see in the app
+        String csv = """
+            Date,Description,Category,Type,Amount
+            2026-04-01,Starbucks coffee shop,HEALTHCARE,DEBIT,250
+            2026-04-02,Starbucks coffee shop,food & dining,DEBIT,250
+            2026-04-03,Starbucks coffee shop,Misc spends,DEBIT,250
+            2026-04-04,Starbucks coffee shop,UNCATEGORIZED,DEBIT,250
+            """;
+        MockMultipartFile file = new MockMultipartFile(
+            "file", "export.csv", "text/csv", csv.getBytes());
+
+        var captor = org.mockito.ArgumentCaptor.forClass(List.class);
+        transactionService.importCsv(file, testUser.getId());
+        org.mockito.Mockito.verify(transactionRepository).saveAll(captor.capture());
+
+        @SuppressWarnings("unchecked")
+        List<Transaction> saved = captor.getValue();
+        assertThat(saved).extracting(Transaction::getCategory).startsWith(
+            TransactionCategory.HEALTHCARE, TransactionCategory.FOOD_DINING);
+        assertThat(saved).extracting(t -> t.getCategorySource().name())
+            .containsExactly("USER", "USER", "RULES", "RULES");
+    }
+
     // The reported bug class: imports in a different month from "today"
 
     @Test

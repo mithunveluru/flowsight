@@ -80,6 +80,8 @@ Every item below is implemented in this repository.
 - CSV import driven by **header detection, not per-bank parsers**. Column aliases
   cover Date/Value Date, Narration/Particulars, Debit/Withdrawal/Money Out,
   Credit/Deposit/Money In, Dr/Cr type columns, and running balance.
+  A category column is kept when it uses FlowSight's own names, so an exported
+  file can be imported again; files saved by Excel as CSV UTF-8 work too.
 - **Balance-only statements are reconstructed** from running-balance deltas when
   a file carries no amount column, with confidence scoring and warnings.
 - Per-row error recovery: one malformed row never fails the batch, and a row
