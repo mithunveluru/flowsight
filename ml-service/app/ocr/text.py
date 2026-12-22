@@ -115,6 +115,10 @@ SUBTOTAL = {"subtotal", "sub total", "sub tot", "subtot", "total excl vat", "tot
             "total before tax", "taxable amount", "taxable value", "amount excl vat", "total ex vat", "net sales",
             "المجموع الفرعي"}
 ARABIC_TOTAL = {"الإجمالي", "الاجمالي", "المجموع"}
+# "Total (Inclusive of GST)" is the bill, "Total Excluding GST" is not. Loose on purpose: OCR reads
+# "Inci." and "Exctuding". "Total includes 6% GST 2.20" states a tax amount and must not match.
+_TOTAL_WITH_TAX = re.compile(r"\btotal\b.*\b(?:inc|incl|inci|including|inc\w*ive)\b")
+_TOTAL_BEFORE_TAX = re.compile(r"\btotal\b.*\bex(?:c\w*)?\b")
 TOTAL_KINDS = {"GRAND_TOTAL", "TOTAL"}
 SUMMARY_KINDS = {"GRAND_TOTAL", "TOTAL", "SUBTOTAL", "TAX", "TAX_TOTAL", "DISCOUNT", "SERVICE_CHARGE", "TIP",
                  "ROUND_OFF", "ITEM_COUNT", "SAVINGS"}
@@ -145,6 +149,8 @@ def classify(label: str) -> str:
         return "CHANGE"
     if has("saved", "savings", "saving"):
         return "SAVINGS"
+    if _phrase(j, {"total rounded", "rounded total"}):
+        return "GRAND_TOTAL"
     if _phrase(j, {"round off", "roundoff", "rounding", "round", "rnd off", "rounded"}):
         return "ROUND_OFF"
     if has("tip", "tips", "gratuity"):
@@ -153,6 +159,11 @@ def classify(label: str) -> str:
         return "SUBTOTAL"
     if _phrase(j, GRAND):
         return "GRAND_TOTAL"
+    if any(x in TAX_WORDS for x in t):
+        if _TOTAL_BEFORE_TAX.search(j):
+            return "SUBTOTAL"
+        if _TOTAL_WITH_TAX.search(j):
+            return "GRAND_TOTAL"
     if has("total", "tot") and any(x in TAX_WORDS for x in t):
         return "TAX_TOTAL"
     if has("service") or _phrase(j, {"svc chg", "svc charge"}):
@@ -183,7 +194,7 @@ _CUES = [
     ("AED", r"\+971[\s-]?\d|\b(?:Dubai|Abu\s+Dhabi|Sharjah|Ajman|Fujairah|UAE)\b", 2, re.I),
     ("USD", r"\bUSD\b|US\$", 6, re.I), ("USD", r"\$\s?\d", 4, 0), ("USD", r"\bSales\s+Tax\b", 4, re.I),
     ("USD", r"\b[A-Z]{2}\s+\d{5}(?:-\d{4})?\b|\(\d{3}\)\s?\d{3}-\d{4}", 2, 0),
-    ("MYR", r"\bRM\s?\d|\bMYR\b", 6, 0), ("MYR", r"\bSDN\.?\s*BHD\b", 4, re.I),
+    ("MYR", r"\bRM\s?\d|\(\s?RM\s?\)|\bMYR\b", 6, 0), ("MYR", r"\bSDN\.?\s*BHD\b", 4, re.I),
     ("MYR", r"\+60[\s-]?\d|\b(?:Kuala\s+Lumpur|Selangor|Johor|Penang|Petaling\s+Jaya|Shah\s+Alam|Jalan)\b", 2, re.I),
     ("EUR", r"€|\bEUR\b", 6, re.I), ("GBP", r"£|\bGBP\b", 6, re.I),
 ]
@@ -303,7 +314,13 @@ _KEY_VALUE = re.compile(r"^\s*[A-Za-z\u0600-\u06FF][A-Za-z\u0600-\u06FF .#]{0,18
 _STORE_LINE = re.compile(r"^\W*(?:#|(?:store|str|branch|outlet|shop|location)\b\s*(?:#|no\.?|number)?\s*\d)", re.I)
 _MONEY = re.compile(r"\d[.,]\d{2}(?!\d)")
 _STORE_SUFFIX = re.compile(r"\s*(?:\b(?:store|str|branch)\s*)?(?:#|\bno\.?\s*)\s*\d+\s*$", re.I)
+_REGISTRATION = re.compile(r"\s*\(\s*[A-Z]{0,3}\d{5,}\s*-?\s*[A-Z]?\s*\)?\s*$", re.I)  # "ABC SDN BHD (1070687-M)"
 _LEGAL = re.compile(r"(?:[\s,]+(?:pvt\.?|private|ltd\.?|limited|llc|l\.l\.c\.?|inc\.?|co\.|corp\.?|llp|fze|fzco|plc|est\.?|\(?m\)?\s+sdn|sdn\.?|bhd\.?|s/b))+\s*$", re.I)
+
+
+# company forms and shop words on their own rarely name anybody: "RESTAURANT", "SDN BHD"
+_GENERIC = set("""sdn bhd pvt ltd limited llc llp inc co enterprise enterprises restaurant restaurants restoran cafe store
+stores mart supermarket hypermarket pharmacy bakery trading""".split())
 
 
 def is_heading(text: str) -> bool:
@@ -325,6 +342,7 @@ def excluded(text: str) -> bool:
 
 def clean_merchant(raw: str) -> str:
     s = _STORE_SUFFIX.sub("", raw.strip()).strip()
+    s = _REGISTRATION.sub("", s) or s
     s2 = _LEGAL.sub("", s).strip()
     s = s2 or s
     s = re.sub(r"^[^\w]+|[^\w)]+$", "", s).strip()
@@ -362,7 +380,7 @@ def merchant_score(line: Line, rel_top: float, median_height: float) -> float:
     s += 0.10 if len(text) <= 30 else 0.04 if len(text) <= 60 else 0
     if len(letters) / len(text) >= 0.75:
         s += 0.05
-    return s
+    return s / 2 if all(w in _GENERIC for w in tokens(text)) else s
 
 
 # ---------------------------------------------------------------- one pass

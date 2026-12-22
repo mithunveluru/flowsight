@@ -28,6 +28,9 @@ def test_percentages_and_glued_numbers_are_not_amounts():
     ("CHANGE 6.25", "CHANGE"), ("GRAND TOTAL $33.75", "GRAND_TOTAL"), ("TOTAL $29.65", "TOTAL"),
     ("Total Excl. VAT 39.13", "SUBTOTAL"), ("Total Incl. VAT SAR 45.00", "GRAND_TOTAL"), ("VISA ****1234 21.19", "PAYMENT"),
     ("CGST @2.5% 6.06", "TAX"), ("Round Off -0.37", "ROUND_OFF"), ("TIP 4.10", "TIP"), ("Seedless Grapes 4.50", "OTHER"),
+    ("Total (Inclusive of GST): 105.00", "GRAND_TOTAL"), ("Total Inci. of GST 10.50", "GRAND_TOTAL"),
+    ("Total Sales (Exctuding GST) : 21.00", "SUBTOTAL"), ("TOTAL INCLUDES 6% GST 2.20", "TAX_TOTAL"),
+    ("Total GST 8.16", "TAX_TOTAL"), ("Total Rounded 38.90", "GRAND_TOTAL"),
 ])
 def test_labels_by_whole_tokens(line, kind):
     assert classify(line) == kind
@@ -72,3 +75,9 @@ def test_malaysian_receipt_header_currency_and_amounts():
     assert r.merchant[0].upper().startswith("SYARIKAT MAJU")
     assert r.currency[0] == "MYR" and find_date([l.text for l in r.lines], "MYR", date(2026, 1, 15)).value == date(2018, 4, 3)
     assert r.amounts[-1].value == Decimal("65.70") and not r.amounts[-1].suspect
+
+
+def test_registration_numbers_and_generic_words_are_not_the_merchant():
+    assert clean_merchant("VIVOPAC MARKETING SDN BHD (1070687-M)") == "VIVOPAC MARKETING"
+    assert read_pass(lines("RESTAURANT", "JIAWEI HOUSE", "Total 5.00")).merchant[0] == "JIAWEI HOUSE"
+    assert read_pass(lines("CAFE", "Total 5.00")).merchant[0] == "CAFE"

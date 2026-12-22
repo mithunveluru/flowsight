@@ -14,6 +14,7 @@ from app.ocr.text import CENT, TOTAL_KINDS, Parsed
 ACCEPT_AT = 0.90
 HIGHLIGHT_AT = 0.60
 UNPRINTED_ROUNDING = Decimal("0.50")
+ROUNDED = Decimal("0.05")  # the smallest coin bills are rounded to: 5 sen in Malaysia, whole rupees in India
 
 
 def decision(confidence: float) -> str:
@@ -226,12 +227,23 @@ def reconcile(passes: list[Parsed], vision_total: Decimal | None = None) -> Tota
     if not ev:
         return TotalResult(None, 0.0, "ASK_USER", "not found", False, [], any(items_ok))
 
+    # "TOTAL 6570" where another line or pass read 65.70: the decimal point was lost
+    for value in [v for v, e in ev.items() if e.suspect and v / 100 in ev]:
+        del ev[value]
+
     ranked = sorted(ev.values(), key=lambda e: (e.score(), e.value), reverse=True)
     best = ranked[0]
     for other in ranked:
         tips = [abs(t.value) for p in passes for t in p.of("TIP")]
         if other.value > best.value and (other.labelled or other.payment) and any(_close(t, other.value - best.value, 0) for t in tips):
             best = other
+    # "Total incl. GST 23.79, Rounding 0.01, Total 23.80": the rounded figure is what was paid
+    adjustments = [abs(a.value) for p in passes for a in p.of("ROUND_OFF")]
+    for other in ranked:
+        if other.labelled and other.value % ROUNDED == 0 and best.value % ROUNDED != 0 and any(
+                a > 0 and _close(a, abs(other.value - best.value), 0) for a in adjustments):
+            best = other
+            break
 
     conflict = False
     for other in ranked:

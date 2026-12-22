@@ -286,4 +286,11 @@ class MerchantExtractorTest {
         assertThat(extractor.isExcluded("Al Qasba, Sharjah")).isTrue();
         assertThat(extractor.isExcluded("Pizza Place")).isFalse();
     }
+
+    @Test
+    void registrationNumbersAndGenericWordsAreNotTheMerchant() {
+        assertThat(extractor.extract(doc(
+            line("RESTAURANT", 0.95, 10, 1000),
+            line("VIVOPAC MARKETING SDN BHD (1070687-M)", 0.90, 40, 1000)))).isEqualTo("VIVOPAC MARKETING");
+    }
 }

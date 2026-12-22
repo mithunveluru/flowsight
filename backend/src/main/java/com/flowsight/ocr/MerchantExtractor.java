@@ -73,6 +73,12 @@ public class MerchantExtractor {
         "\\b(?:enterprises?|restaurants?|restoran|cafe|stores?|mart|supermarket|hypermarket|pharmacy|bakery|trading)\\b",
         Pattern.CASE_INSENSITIVE);
 
+    // company forms and shop words on their own rarely name anybody: "RESTAURANT", "SDN BHD"
+    private static final Set<String> GENERIC = Set.of(
+        "sdn", "bhd", "pvt", "ltd", "limited", "llc", "llp", "inc", "co", "enterprise", "enterprises", "restaurant",
+        "restaurants", "restoran", "cafe", "store", "stores", "mart", "supermarket", "hypermarket", "pharmacy",
+        "bakery", "trading");
+
     // structured noise: GST/phone/email/URL
     private static final Pattern NOISE_PATTERN = Pattern.compile(
         "GSTIN|GTIN|\\bGST\\b|\\bCIN\\b|\\bPAN\\b|\\bTIN\\b|\\bEIN\\b|\\bTRN\\b|" +
@@ -92,6 +98,9 @@ public class MerchantExtractor {
 
     private static final Pattern STORE_NUMBER_SUFFIX = Pattern.compile(
         "\\s*(?:\\b(?:store|str|branch)\\s*)?(?:#|\\bno\\.?\\s*)\\s*\\d+\\s*$", Pattern.CASE_INSENSITIVE);
+    // "ABC SDN BHD (1070687-M)"
+    private static final Pattern REGISTRATION_SUFFIX = Pattern.compile(
+        "\\s*\\(\\s*[A-Z]{0,3}\\d{5,}\\s*-?\\s*[A-Z]?\\s*\\)?\\s*$", Pattern.CASE_INSENSITIVE);
     private static final Pattern LEGAL_SUFFIX = Pattern.compile(
         "(?:[\\s,]+(?:pvt\\.?|private|ltd\\.?|limited|llc|l\\.l\\.c\\.?|inc\\.?|co\\.|corp\\.?|llp|fze|fzco|plc|est\\.?|\\(?m\\)?\\s+sdn|sdn\\.?|bhd\\.?|s/b))+\\s*$",
         Pattern.CASE_INSENSITIVE);
@@ -253,7 +262,7 @@ public class MerchantExtractor {
             score += 0.05;
         }
 
-        return score;
+        return GENERIC.containsAll(ReceiptLabels.tokens(text)) ? score / 2 : score;
     }
 
     boolean isExcluded(String text) {
@@ -301,6 +310,8 @@ public class MerchantExtractor {
         }
 
         result = STORE_NUMBER_SUFFIX.matcher(result).replaceAll("").trim();
+        String withoutNumber = REGISTRATION_SUFFIX.matcher(result).replaceAll("").trim();
+        if (!withoutNumber.isEmpty()) result = withoutNumber;
         String withoutLegal = LEGAL_SUFFIX.matcher(result).replaceAll("").trim();
         if (!withoutLegal.isEmpty()) result = withoutLegal;
 
