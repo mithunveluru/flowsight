@@ -380,6 +380,9 @@ def merchant_score(line: Line, rel_top: float, median_height: float) -> float:
     s += 0.10 if len(text) <= 30 else 0.04 if len(text) <= 60 else 0
     if len(letters) / len(text) >= 0.75:
         s += 0.05
+    # on real receipts a line read below this names the merchant one time in six: ask instead
+    if line.confidence < 0.6:
+        s *= 0.6
     return s / 2 if all(w in _GENERIC for w in tokens(text)) else s
 
 
