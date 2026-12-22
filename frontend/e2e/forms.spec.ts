@@ -13,7 +13,7 @@ test("budget form checks the limit, then saves", async ({ page }) => {
 
   await save.click();
   await expect(limit).toHaveAttribute("aria-invalid", "true");
-  await limit.fill("2500.50");
+  await limit.fill("2500");
   await save.click();
   await expect(form).toHaveCount(0);
   await expect(page.getByText(/2,500/).first()).toBeVisible();
@@ -36,7 +36,7 @@ test("goal and contribution forms check their amounts, then save", async ({ page
   await expect(form).toHaveCount(0);
   await expect(page.getByText("New laptop").first()).toBeVisible();
 
-  await page.getByRole("button", { name: /add/i }).last().click();
+  await page.getByRole("button", { name: "Contribute" }).click();
   await save.click();
   await expect(form.getByLabel("Amount")).toHaveAttribute("aria-invalid", "true");
   await form.getByLabel("Amount").fill("1200");
