@@ -1,4 +1,5 @@
-FROM maven:3.9-eclipse-temurin-17-alpine AS builder
+# not the alpine tag: it has no ARM build
+FROM maven:3.9-eclipse-temurin-17 AS builder
 WORKDIR /build
 COPY pom.xml .
 RUN mvn dependency:go-offline -q

@@ -203,3 +203,19 @@ jobs:
         with:
           name: playwright-traces
           path: frontend/test-results
+
+  arm-images:
+    name: ARM images - Build
+    # the free Oracle server in deploy/oracle is ARM
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build backend and ml-service
+        run: |
+          docker build -t backend:arm backend
+          docker build -t ml-service:arm ml-service
+      - name: Check the binaries start
+        run: |
+          docker run --rm --entrypoint java backend:arm -version
+          docker run --rm --entrypoint tesseract backend:arm --version
+          docker run --rm ml-service:arm python -c "import cv2, numpy, app.main"
