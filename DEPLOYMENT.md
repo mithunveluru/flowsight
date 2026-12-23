@@ -11,6 +11,9 @@ rule-based path that answers when the service is not configured, is down, times
 out, or has its flag off. You can ship the backend first and add ml-service
 later without a code change.
 
+To run the backend, ml-service and Postgres on one free server instead of Render,
+follow [deploy/oracle/README.md](deploy/oracle/README.md).
+
 ## Vercel (frontend)
 
 Vercel auto-detects Next.js. Default build (`next build`) and output settings
