@@ -87,6 +87,8 @@ test("a page that breaks keeps the navigation and offers a retry", async ({ page
   await page.goto("/dashboard/budgets");
   await expect(page.getByText("This page hit a problem")).toBeVisible();
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Goals" })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("button", { name: "Open navigation" })).toBeVisible();
 });
 
@@ -97,4 +99,17 @@ test("a busy server does not sign people out", async ({ page }) => {
   await page.goto("/dashboard/budgets");
   await expect(page.getByText("Budgets did not load")).toBeVisible();
   await expect(page).toHaveURL(/\/dashboard\/budgets/);
+});
+
+test("a sign-up or sign-in sent before scripts load keeps the password out of the address", async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  for (const path of ["/auth/register", "/auth/login"]) {
+    await page.goto(path);
+    await page.locator("#password").fill(PASSWORD);
+    const sent = page.waitForRequest((request) => request.isNavigationRequest());
+    await page.locator("button[type=submit]").click();
+    expect((await sent).url(), path).not.toContain("password");
+  }
+  await context.close();
 });

@@ -1,6 +1,6 @@
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { askAssistant, openAssistantWithShortcut } from "./assistant";
 
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
@@ -16,7 +16,13 @@ async function receiptReviewUrl(page: Page): Promise<string> {
   return reviewUrl;
 }
 
+// the site opens in light unless the person has chosen, so the browser's own setting alone never shows dark
+async function chooseTheme(target: Page | BrowserContext, theme: string) {
+  await target.addInitScript((value) => localStorage.setItem("flowsight-theme", value), theme);
+}
+
 async function audit(page: Page, label: string) {
+  expect(await page.evaluate(() => document.documentElement.classList.contains("dark"))).toBe(label.startsWith("dark"));
   // let entrance fades finish so contrast is measured on settled colours
   await page.waitForTimeout(1500);
   const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
@@ -46,6 +52,7 @@ for (const scheme of ["light", "dark"] as const) {
     for (const [name, url] of publicRoutes) {
       test(name, async ({ browser }) => {
         const context = await browser.newContext({ colorScheme: scheme });
+        await chooseTheme(context, scheme);
         const page = await context.newPage();
         await page.goto(url);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -56,6 +63,7 @@ for (const scheme of ["light", "dark"] as const) {
 
     test.describe("signed in", () => {
       test.use({ storageState: ".e2e-state/seeded-user.json" });
+      test.beforeEach(({ page }) => chooseTheme(page, scheme));
 
       const routes: [string, string][] = [
         ["today", "/dashboard"],

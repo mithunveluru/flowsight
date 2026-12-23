@@ -43,7 +43,6 @@ export default function LeaksPage() {
   return (
     <div className="space-y-sp-hero">
       <TitleRow
-        rule={false}
         title="Money drains"
         description="Forgotten subscriptions, creeping prices, small daily habits, and fees quietly adding up, with what you would save by fixing them."
         actions={
@@ -97,7 +96,7 @@ export default function LeaksPage() {
 function SavingsFigure({ data }: { data: LeakDetectionResponse }) {
   const rupee = (v: number) => `₹${v.toLocaleString("en-IN")}`;
   return (
-    <Surface tone="blue" className="grid gap-sp-giant p-sp-max sm:grid-cols-[1fr_auto] sm:items-end">
+    <Surface tone="tint" className="grid gap-sp-giant p-sp-max sm:grid-cols-[1fr_auto] sm:items-end">
       <Stat label="Potential monthly savings" large>
         <CountUp value={data.totalMonthlyImpact} format={rupee} />
       </Stat>
@@ -171,9 +170,9 @@ function LeakCard({ leak }: { leak: LeakInsight }) {
       <Collapse open={open} id={panelId}>
         <div className="px-sp-giant pb-sp-giant sm:pl-[3.25rem]">
           {leak.recommendation && (
-            <p className="rounded-md bg-band-blue p-sp-xl text-sm text-ink-body">{leak.recommendation}</p>
+            <p className="glass-well rounded-md p-sp-xl text-sm text-ink-body">{leak.recommendation}</p>
           )}
-          <div className="mt-sp-wide rounded-md bg-canvas">
+          <div className="mt-sp-wide glass-well rounded-md">
             <p className="px-sp-wide py-sp-xl text-sm font-medium text-ink">Affected items ({leak.affectedItemsCount})</p>
             <ul className="divide-y divide-border">
               {leak.items.map((item, i) => (

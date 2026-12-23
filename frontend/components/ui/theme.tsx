@@ -75,7 +75,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const resolved = resolveTheme(preference, systemDark);
 
   React.useEffect(() => {
-    if (ready) applyTheme(resolved);
+    if (!ready) return;
+    const root = document.documentElement;
+    const changes = root.classList.contains("dark") !== (resolved === "dark");
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // cross-fade the two themes where the browser can; the first apply never animates
+    if (changes && !still && "startViewTransition" in document) document.startViewTransition(() => applyTheme(resolved));
+    else applyTheme(resolved);
   }, [ready, resolved]);
 
   const setPreference = React.useCallback((next: ThemePreference) => {

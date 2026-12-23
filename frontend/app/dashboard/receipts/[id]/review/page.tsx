@@ -26,12 +26,12 @@ export default function ReceiptReviewPage() {
   const id = useParams().id as string;
   const { data: receipt, error, isPending, refetch } = useReceipt(id);
 
-  if (isPending) return <LoadingState variant="card" rows={4} label="Loading the receipt" className="max-w-4xl" />;
+  if (isPending) return <LoadingState variant="card" rows={4} label="Loading the receipt" className="mx-auto max-w-4xl" />;
 
   if (error || !receipt) {
     const missing = error instanceof ApiError && error.status === 404;
     return (
-      <div className="max-w-2xl space-y-4">
+      <div className="mx-auto max-w-2xl space-y-4">
         <BackLink />
         <ErrorState
           title={missing ? "Receipt not found" : "This receipt did not load"}
@@ -47,7 +47,7 @@ export default function ReceiptReviewPage() {
 
   if (stage === "processing") {
     return (
-      <div className="max-w-2xl space-y-4">
+      <div className="mx-auto max-w-2xl space-y-4">
         <BackLink />
         <LoadingState variant="card" rows={3} label="Reading the receipt. This can take up to a minute." />
         <p className="text-supporting">Reading the receipt. This page updates by itself when it is ready.</p>
@@ -57,7 +57,7 @@ export default function ReceiptReviewPage() {
 
   if (stage === "confirmed") {
     return (
-      <div className="max-w-xl space-y-sp-giant">
+      <div className="mx-auto max-w-xl space-y-sp-giant">
         <TitleRow title="Receipt confirmed" actions={<BackLink />} />
         <SavedTransactionPanel transaction={receipt.transaction!} title="Saved to your transactions">
           <Button asChild variant="outline">

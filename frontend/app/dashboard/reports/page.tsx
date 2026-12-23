@@ -14,11 +14,10 @@ import {
   XCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { HeroBand } from "@/components/ui/band";
+import { TitleRow } from "@/components/layout/title-row";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { FullBleed } from "@/components/layout/full-bleed";
-import { Alert, ContentBand, SectionHead, Surface } from "@/components/insight/page-kit";
+import { Alert, SectionHead, Surface } from "@/components/insight/page-kit";
 import { ProgressBar, type ProgressTone } from "@/components/insight/progress";
 import { CountUp, Reveal } from "@/components/motion/primitives";
 import { ConfirmButton } from "@/components/ui/confirm-button";
@@ -69,12 +68,7 @@ function previousMonthRange(): { from: string; to: string } {
 export default function ReportsPage() {
   return (
     <div className="space-y-sp-hero">
-      <FullBleed flushTop>
-        <HeroBand
-          title="Reports"
-          lead="Generate financial reviews, export your data, and surface tax-eligible deductions."
-        />
-      </FullBleed>
+      <TitleRow title="Reports" description="Generate financial reviews, export your data, and surface tax-eligible deductions." />
 
       <IntelligenceReportsCard />
       <CsvExportCard />
@@ -108,7 +102,6 @@ function CsvExportCard() {
 
   return (
     <Section
-      tone="lavender"
       icon={<Download className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />}
       title="Export transactions"
       description="Download raw transaction data for spreadsheets, accountants, and tax filing."
@@ -169,7 +162,6 @@ function MonthlyReportsCard() {
 
   return (
     <Section
-      tone="blue"
       icon={<Calendar className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />}
       title="Monthly summary"
       description="A printable view with totals, category breakdown, and tax-eligible deductions."
@@ -194,7 +186,7 @@ function ReportLink({ label, period, href }: { label: string; period: string; hr
   return (
     <Link
       href={href}
-      className="press group flex min-h-11 items-center gap-sp-xl rounded-md bg-canvas px-sp-giant py-sp-wide transition-colors duration-fast hover:bg-chrome"
+      className="press group flex min-h-11 items-center gap-sp-xl glass-well rounded-md px-sp-giant py-sp-wide transition-colors duration-fast hover:border-primary/40"
     >
       <FileText className="h-5 w-5 shrink-0 text-primary" strokeWidth={1.75} aria-hidden="true" />
       <div className="min-w-0 flex-1">
@@ -225,7 +217,6 @@ function TaxSummaryCard() {
 
   return (
     <Section
-      tone="lavender"
       icon={<Receipt className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />}
       title="Tax-eligible deductions"
       description="Investments and premiums detected from your transactions, mapped to sections 80C, 80D, and 80E."
@@ -242,7 +233,7 @@ function TaxSummaryCard() {
           <div className="grid gap-sp-wide sm:grid-cols-3">
             {summary.sections.map((s) => (
               <Reveal key={s.code}>
-                <div className="rounded-md bg-canvas p-sp-giant">
+                <div className="glass-well rounded-md p-sp-giant">
                   <p className="text-sm text-ink-meta">Section {s.code}</p>
                   <p className="mt-sp-xs text-ty-lead tabular-nums text-ink">
                     <CountUp value={s.totalAmount} format={formatINR} />
@@ -273,25 +264,24 @@ function TaxSummaryCard() {
 }
 
 function Section({
-  icon, title, description, tone, children,
+  icon, title, description, children,
 }: {
   icon: React.ReactNode;
   title: string;
   description: string;
-  tone: "blue" | "lavender";
   children: React.ReactNode;
 }) {
   return (
-    <ContentBand tone={tone} space="md">
-      <div className="mb-sp-giant flex items-start gap-sp-xl">
-        <span className="mt-1 text-primary">{icon}</span>
+    <section className="glass rounded-lg p-sp-giant sm:p-sp-max">
+      <div className="mb-sp-giant flex items-start gap-sp-wide">
+        <span className="icon-tile flex h-10 w-10 shrink-0 items-center justify-center rounded-md">{icon}</span>
         <div>
           <h2 className="text-ty-subhead text-ink">{title}</h2>
           <p className="mt-sp-xs max-w-prose text-sm text-ink-meta">{description}</p>
         </div>
       </div>
       {children}
-    </ContentBand>
+    </section>
   );
 }
 
@@ -394,7 +384,6 @@ function IntelligenceReportsCard() {
 
   return (
     <Section
-      tone="blue"
       icon={<Sparkles className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />}
       title="Financial review"
       description="A readable PDF covering your spending, your subscriptions, the money worth recovering, and what to do next."
@@ -447,7 +436,7 @@ function IntelligenceReportsCard() {
         {history && history.content.length > 0 && (
           <div>
             <h3 className="mb-sp-sm text-ty-link font-medium text-ink">Previously prepared</h3>
-            <div className="divide-y divide-border overflow-hidden rounded-md bg-canvas">
+            <div className="divide-y divide-border overflow-hidden glass-well rounded-md">
               {history.content.map((job) => (
                 <HistoryRow
                   key={job.id}
@@ -498,7 +487,7 @@ function ActiveJobCard({
   const tone: ProgressTone = isFailed ? "warning" : "primary";
 
   return (
-    <div className="rounded-md bg-canvas p-sp-giant">
+    <div className="glass-well rounded-md p-sp-giant">
       <div className="flex items-start justify-between gap-sp-wide">
         <div className="flex min-w-0 flex-1 items-start gap-sp-sm">
           {inProgress && <PulseDot className="mt-1.5 shrink-0" color="hsl(var(--primary))" />}

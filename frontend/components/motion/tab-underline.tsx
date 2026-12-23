@@ -15,7 +15,7 @@ export function TabUnderline({ x, width, className }: { x: number; width: number
     <m.span
       aria-hidden="true"
       data-tab-underline=""
-      className={"pointer-events-none absolute bottom-0 left-0 h-0.5 origin-left bg-primary " + (className ?? "")}
+      className={"pointer-events-none absolute bottom-0 left-0 h-[3px] origin-left bg-primary " + (className ?? "")}
       style={{ width: 1 }}
       initial={false}
       animate={{ x, scaleX: width }}

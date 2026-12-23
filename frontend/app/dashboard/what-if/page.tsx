@@ -19,7 +19,7 @@ import { EvidenceDrawer, EvidenceTrigger } from "@/components/ui/evidence-drawer
 import { ErrorState } from "@/components/ui/states";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { HeroBand } from "@/components/ui/band";
+import { TitleRow } from "@/components/layout/title-row";
 import {
   Select,
   SelectContent,
@@ -59,8 +59,7 @@ import {
 import { CountUp, Reveal, Stagger, StaggerItem } from "@/components/motion/primitives";
 import { ChartPanel } from "@/components/insight/chart-parts";
 import { LineChart, type LineSeries } from "@/components/insight/line-chart";
-import { FullBleed } from "@/components/layout/full-bleed";
-import { ContentBand, SectionHead, Surface } from "@/components/insight/page-kit";
+import { SectionHead, Surface } from "@/components/insight/page-kit";
 import { ProgressBar } from "@/components/insight/progress";
 import { rupees, rupeesCompact } from "@/features/insights/format";
 import { cn } from "@/lib/utils";
@@ -142,19 +141,12 @@ export default function SimulatePage() {
   }, []);
 
   return (
-    <div>
-      <FullBleed flushTop>
-        <HeroBand
-          title="What-if"
-          lead="Thinking about a big purchase or a new commitment? See how it would affect your money, your breathing room, and your savings before you decide."
-        />
-      </FullBleed>
+    <div className="space-y-sp-max">
+      <TitleRow title="What-if" description="Thinking about a big purchase or a new commitment? See how it would affect your money, your breathing room, and your savings before you decide." />
 
-      <div className="h-sp-hero" aria-hidden="true" />
-
-      <ContentBand tone="blue" space="md">
+      <section>
         <div className="grid gap-sp-max lg:grid-cols-[minmax(0,360px)_1fr]">
-          <aside className="lg:sticky lg:top-sp-giant lg:self-start">
+          <aside className="lg:sticky lg:top-20 lg:self-start">
             <ScenarioBuilder scenario={scenario} onChange={setScenario} onTypeChange={handleTypeChange} />
           </aside>
 
@@ -189,7 +181,7 @@ export default function SimulatePage() {
             )}
           </section>
         </div>
-      </ContentBand>
+      </section>
     </div>
   );
 }
@@ -206,7 +198,7 @@ function ScenarioBuilder({
   const update = (partial: Partial<ScenarioRequest>) => onChange({ ...scenario, ...partial });
 
   return (
-    <Surface tone="canvas">
+    <Surface>
       <p className="text-sm font-medium text-ink" id="scenario-type">Scenario type</p>
       <div role="group" aria-labelledby="scenario-type" className="mt-sp-sm grid grid-cols-2 gap-sp-sm">
         {(Object.keys(SCENARIO_TAB_META) as ScenarioType[]).map((t) => {
@@ -221,7 +213,7 @@ function ScenarioBuilder({
               onClick={() => onTypeChange(t)}
               className={cn(
                 "press flex min-h-11 flex-col items-start gap-sp-xs rounded-md px-sp-xl py-sp-xl text-left text-sm font-medium transition-colors duration-fast",
-                active ? "bg-primary text-primary-foreground" : "bg-chrome text-ink hover:bg-band"
+                active ? "bg-primary text-primary-foreground" : "glass-well text-ink hover:bg-band"
               )}
             >
               <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
@@ -444,7 +436,7 @@ function ImpactSummary({ result }: { result: SimulationResult }) {
   ];
 
   return (
-    <Surface tone="canvas" className="grid grid-cols-2 gap-sp-giant lg:grid-cols-4">
+    <Surface className="grid grid-cols-2 gap-sp-giant lg:grid-cols-4">
       {cards.map((c) => (
         <div key={c.label} className="min-w-0">
           <p className="text-sm text-ink-meta">{c.label}</p>
@@ -484,7 +476,7 @@ function FlexibilityCard({
   );
 
   return (
-    <Surface tone="canvas">
+    <Surface>
       <SectionHead
         as="h3"
         title="Breathing room"
@@ -560,7 +552,7 @@ function ProjectionChart({ projection }: { projection: Projection }) {
   const last = data.at(-1);
 
   return (
-    <Surface tone="canvas">
+    <Surface>
       <ChartPanel
         title="12-month projection"
         description="Cumulative savings position, current trajectory against simulated."
@@ -610,7 +602,7 @@ function FanCard({ mc, assumptions }: { mc: MonteCarloResult; assumptions?: Simu
   const last = rows.at(-1);
 
   return (
-    <Surface tone="canvas">
+    <Surface>
       <ChartPanel
         title="Range of outcomes"
         description="Cumulative savings from today across thousands of simulated futures that replay your own month-to-month swings."
@@ -683,7 +675,7 @@ function GoalOddsCard({ odds }: { odds: NonNullable<MonteCarloResult["goal"]> })
   const t = goalOddsText(odds);
   const pct = Math.round(odds.probabilityByTargetDate * 100);
   return (
-    <Surface tone="canvas">
+    <Surface>
       <h3 className="text-ty-subhead text-ink">Chance of reaching {odds.goalName}</h3>
       <p className="mt-sp-sm text-ty-section-title tabular-nums text-ink">{percent(odds.probabilityByTargetDate)}</p>
       <ProgressBar
@@ -703,11 +695,11 @@ function GoalOddsCard({ odds }: { odds: NonNullable<MonteCarloResult["goal"]> })
 function TradeoffAnalysis({ tradeoffs }: { tradeoffs: Tradeoff[] }) {
   if (tradeoffs.length === 0) return null;
   return (
-    <Surface tone="canvas">
+    <Surface>
       <SectionHead as="h3" title="Key tradeoffs" lead="The concrete numbers behind this decision." className="mb-sp-giant" />
       <div className="grid gap-sp-wide sm:grid-cols-3">
         {tradeoffs.map((t, i) => (
-          <div key={i} className="rounded-md bg-chrome p-sp-wide">
+          <div key={i} className="glass-well rounded-md p-sp-wide">
             <p className="text-sm text-ink-meta">{t.label}</p>
             <p className="mt-sp-xs text-ty-subhead tabular-nums text-ink">{t.value}</p>
             <p className="mt-sp-xs text-xs text-ink-meta">{t.description}</p>
@@ -721,7 +713,7 @@ function TradeoffAnalysis({ tradeoffs }: { tradeoffs: Tradeoff[] }) {
 function ConsequenceInsights({ insights }: { insights: ConsequenceInsight[] }) {
   if (insights.length === 0) return null;
   return (
-    <Surface tone="canvas">
+    <Surface>
       <SectionHead as="h3" title="Consequences" lead="Plain-language read-outs grounded in your data." className="mb-sp-giant" />
       <ul className="space-y-sp-xl">
         {insights.map((ins, i) => {

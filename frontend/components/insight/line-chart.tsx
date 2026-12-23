@@ -36,6 +36,13 @@ const DASH_PROJECTED = "5 4";
 const MARGIN = { top: 12, bottom: 28, left: 56 };
 const nan = (v: number | null | undefined) => (v == null ? Number.NaN : v);
 
+// The recorded part of a line, closed down to the baseline.
+function areaPoints(xs: number[], ys: number[], base: number, projectedFrom = xs.length): string {
+  const pts = xs.map((x, i) => [x, ys[i]] as const).filter(([, y], i) => i < projectedFrom && Number.isFinite(y));
+  if (pts.length < 2) return "";
+  return [[pts[0][0], base], ...pts, [pts[pts.length - 1][0], base]].map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+}
+
 /**
  * Line chart in plain SVG: lines draw in once, the shape eases to new data instead of
  * redrawing, a crosshair and tooltip follow the pointer, and each line is labelled at its end.
@@ -63,6 +70,7 @@ export function LineChart({
   const [wrapRef, width] = useWidth<HTMLDivElement>();
   const [seenRef, seen] = useSeen<HTMLDivElement>();
   const reduced = useReducedMotion();
+  const areaId = React.useId();
   const n = categories.length;
   const stride = n;
 
@@ -143,7 +151,7 @@ export function LineChart({
             </g>
           ))}
           {categories.map((c, i) =>
-            i % labelEvery === 0 || i === n - 1 ? (
+            i === n - 1 || (i % labelEvery === 0 && n - 1 - i >= labelEvery) ? (
               <text
                 key={c + i}
                 x={xs[i]}
@@ -172,6 +180,24 @@ export function LineChart({
               />
             ) : null;
           })}
+
+          {rows[0] && !rows[0].s.dash && (
+            <>
+              <defs>
+                <linearGradient id={areaId} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stopColor={rows[0].s.color} stopOpacity="0.22" />
+                  <stop offset="1" stopColor={rows[0].s.color} stopOpacity="0" />
+                </linearGradient>
+              </defs>
+              <m.polygon
+                points={areaPoints(xs, rows[0].ys, plotBottom, rows[0].s.projectedFrom)}
+                fill={`url(#${areaId})`}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: seen ? 1 : 0 }}
+                transition={{ duration: reduced ? DURATION.fast : DURATION.reveal, delay: reduced ? 0 : 0.4, ease: EASE_STANDARD }}
+              />
+            </>
+          )}
 
           {seen &&
             rows.map(({ s, ys }, si) => {

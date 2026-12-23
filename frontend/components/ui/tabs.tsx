@@ -5,8 +5,8 @@ import { TabUnderline, useTabUnderline } from "@/components/motion/tab-underline
 import { cn } from "@/lib/utils";
 
 /**
- * Shared look of a tab label; the tab rail uses the same classes. Inactive tabs grow to 44px on touch.
- * `dense` is the equal-width strip of tool surfaces such as the desktop widget: one size, no growth.
+ * Shared look of a tab label; the tab rail uses the same classes. 
+ * `dense` is the equal-width strip of tool surfaces such as the desktop widget: a little smaller.
  */
 export function tabClass(active: boolean, dense?: boolean) {
   if (dense) {
@@ -16,10 +16,10 @@ export function tabClass(active: boolean, dense?: boolean) {
     );
   }
   return cn(
-    "relative inline-flex shrink-0 items-center whitespace-nowrap px-sp-xl transition-colors duration-fast ease-standard",
+    "relative inline-flex h-11 shrink-0 items-center whitespace-nowrap px-sp-xl text-ty-nav-link transition-colors duration-fast ease-standard",
     active
-      ? "h-11 text-ty-link font-medium text-primary md:text-ty-subhead"
-      : "h-8 text-ty-caption text-ink-nav hover:text-primary coarse:h-11"
+      ? "font-medium text-primary"
+      : "text-ink-nav hover:text-primary"
   );
 }
 

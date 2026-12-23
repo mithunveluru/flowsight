@@ -19,7 +19,7 @@ const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      "fixed inset-0 z-50 bg-overlay/50 dark:bg-overlay/70",
+      "fixed inset-0 z-50 bg-overlay/20 backdrop-blur-sm dark:bg-overlay/60",
       "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:duration-base data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-fast",
       "motion-reduce:animate-none",
       className
@@ -68,7 +68,7 @@ const DialogContent = React.forwardRef<
       onCloseAutoFocus={returnFocus}
       className={cn(
         "fixed left-1/2 top-1/2 z-50 w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2",
-        "max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-lg border border-border bg-popover p-6 text-popover-foreground sm:p-sp-max",
+        "max-h-[calc(100dvh-2rem)] overflow-y-auto glass-pop rounded-lg p-6 text-popover-foreground sm:p-sp-max",
         "fx-pop",
         className
       )}
@@ -84,7 +84,7 @@ DialogContent.displayName = DialogPrimitive.Content.displayName;
 
 const sheetVariants = cva(
   cn(
-    "fixed z-50 flex flex-col bg-popover text-popover-foreground",
+    "glass-pop fixed z-50 flex flex-col text-popover-foreground",
     "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:duration-slow data-[state=closed]:duration-base",
     "motion-reduce:animate-none"
   ),
@@ -92,11 +92,11 @@ const sheetVariants = cva(
     variants: {
       side: {
         right:
-          "inset-y-0 right-0 h-full w-full border-l border-border sm:max-w-md data-[state=open]:slide-in-from-right data-[state=closed]:slide-out-to-right",
+          "inset-y-0 right-0 h-full w-full sm:inset-y-3 sm:right-3 sm:h-auto sm:max-w-md sm:rounded-lg data-[state=open]:slide-in-from-right data-[state=closed]:slide-out-to-right",
         left:
-          "inset-y-0 left-0 h-full w-full border-r border-border sm:max-w-md data-[state=open]:slide-in-from-left data-[state=closed]:slide-out-to-left",
+          "inset-y-0 left-0 h-full w-full sm:max-w-md data-[state=open]:slide-in-from-left data-[state=closed]:slide-out-to-left",
         bottom:
-          "inset-x-0 bottom-0 max-h-[85dvh] rounded-t-lg border-t border-border data-[state=open]:slide-in-from-bottom data-[state=closed]:slide-out-to-bottom",
+          "inset-x-0 bottom-0 max-h-[85dvh] rounded-t-lg data-[state=open]:slide-in-from-bottom data-[state=closed]:slide-out-to-bottom",
       },
     },
     defaultVariants: { side: "right" },

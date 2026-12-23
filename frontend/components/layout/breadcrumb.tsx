@@ -8,7 +8,7 @@ import { locate } from "./nav";
 export function Breadcrumb() {
   const place = locate(usePathname());
   return (
-    <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
+    <nav aria-label="Breadcrumb" className="hidden min-w-0 flex-1 lg:block">
       {place && (
         <ol className="flex min-w-0 items-center gap-1 text-ty-nav-link text-ink-nav">
           {place.section && (

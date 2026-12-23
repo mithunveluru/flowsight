@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Droplets, Plus, Receipt, Repeat, Sparkles } from "lucide-react";
 import { AnimatedNumber, Collapse, DrawLine, FadeIn, Reveal, Stagger, StaggerItem } from "@/components/motion/primitives";
-import { Band, HeroBand } from "@/components/ui/band";
+import { TitleRow } from "@/components/layout/title-row";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { TabPanel, Tabs } from "@/components/ui/tabs";
 import { TextLink } from "@/components/ui/text-link";
@@ -134,7 +134,7 @@ function Block({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
-const BAND_TONES = ["canvas", "chrome", "band", "blue", "lavender", "sky", "deep", "navy"] as const;
+const GLASS = ["glass", "glass-tint", "glass-well", "glass-bar", "glass-pop", "surface-deep"] as const;
 const BUTTON_VARIANTS = ["default", "secondary", "outline", "ghost", "destructive", "link"] as const;
 const TAB_ITEMS = [
   { value: "month", label: "This month" },
@@ -145,21 +145,13 @@ const TAB_ITEMS = [
 function FoundationBlock() {
   const [tab, setTab] = React.useState("month");
   return (
-    <Block title="Bands, tabs, links, buttons, menus, toasts">
-      <div className="overflow-hidden rounded-lg border border-border">
-        {BAND_TONES.map((tone) => (
-          <Band key={tone} tone={tone} space="sm" curved={tone === "lavender"}>
-            <p className="text-ty-subhead">Band tone: {tone}</p>
-          </Band>
+    <Block title="Glass, headers, tabs, links, buttons, menus, toasts">
+      <div className="grid gap-4 sm:grid-cols-3">
+        {GLASS.map((name) => (
+          <div key={name} className={`${name} rounded-lg p-6 text-sm`}>{name}</div>
         ))}
       </div>
-      <div className="overflow-hidden rounded-lg">
-        <HeroBand
-          title="Hero band"
-          lead="Title, lead and actions on a solid deep-blue band."
-          actions={<Button variant="secondary">Primary action</Button>}
-        />
-      </div>
+      <TitleRow title="Page header" description="Icon, title, lead and actions over the stream art." actions={<Button>Primary action</Button>} />
 
       <Card className="space-y-4">
         <Tabs items={TAB_ITEMS} value={tab} onValueChange={setTab} label="Range" idPrefix="kit" />

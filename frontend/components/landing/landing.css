@@ -1,103 +1,77 @@
-/* Landing and auth motion. Transform, opacity, clip-path and stroke offset only.
-   Everything here is CSS so the hero animates before any script has loaded. */
-
-.lp-hero { position: relative; overflow: hidden; isolation: isolate; }
-
-.lp-hero::before,
-.lp-hero::after {
-  content: "";
-  position: absolute;
-  inset: -25%;
-  z-index: -1;
-  pointer-events: none;
-  will-change: transform;
-}
-.lp-hero::before {
-  background: radial-gradient(40% 45% at 28% 30%, hsl(var(--sky) / 0.22), transparent 70%);
-  animation: lp-drift-a 32s ease-in-out infinite alternate;
-}
-.lp-hero::after {
-  background: radial-gradient(45% 50% at 74% 68%, hsl(var(--primary) / 0.55), transparent 70%);
-  animation: lp-drift-b 38s ease-in-out infinite alternate;
-}
-
-@keyframes lp-drift-a {
-  from { transform: translate3d(-4%, -3%, 0) scale(1); }
-  to { transform: translate3d(5%, 4%, 0) scale(1.08); }
-}
-@keyframes lp-drift-b {
-  from { transform: translate3d(4%, 3%, 0) scale(1.05); }
-  to { transform: translate3d(-5%, -4%, 0) scale(1); }
-}
+/* Landing and sign-in motion: transform, opacity, clip-path and stroke offset only.
+   Plain CSS so the hero moves before any script has loaded. */
 
 /* headline: each line slides up out of its own mask */
-.lp-line { display: block; overflow: hidden; padding-bottom: 0.12em; margin-bottom: -0.12em; }
+.lp-line { display: block; overflow: hidden; padding-bottom: 0.14em; margin-bottom: -0.14em; }
 .lp-line > span {
   display: block;
-  animation: lp-line-up var(--duration-reveal) var(--ease-standard) both;
-  animation-delay: calc(var(--i, 0) * 80ms + 60ms);
+  animation: lp-up 900ms var(--ease-standard) both;
+  animation-delay: calc(var(--i, 0) * 90ms + 60ms);
 }
-@keyframes lp-line-up {
-  from { transform: translate3d(0, 105%, 0); }
-  to { transform: translate3d(0, 0, 0); }
-}
+@keyframes lp-up { from { transform: translate3d(0, 108%, 0); } }
 
 .lp-rise {
-  animation: lp-rise var(--duration-reveal) var(--ease-standard) both;
-  animation-delay: calc(var(--i, 0) * 60ms + 240ms);
+  animation: lp-rise 800ms var(--ease-standard) both;
+  animation-delay: calc(var(--i, 0) * 80ms + 260ms);
 }
-@keyframes lp-rise {
-  from { opacity: 0; transform: translate3d(0, 12px, 0); }
-  to { opacity: 1; transform: translate3d(0, 0, 0); }
-}
+@keyframes lp-rise { from { opacity: 0; transform: translate3d(0, 18px, 0); } }
 
-/* illustration: frame first, then cards settle, then connectors draw */
-.lp-stage { --p: 0; }
-.lp-frame { animation: lp-frame-in 720ms var(--ease-standard) 120ms both; }
-@keyframes lp-frame-in {
-  from { opacity: 0; clip-path: inset(0 0 100% 0); }
-  to { opacity: 1; clip-path: inset(0 0 0 0); }
+/* preview: leans back at the top of the page and stands up on scroll */
+.lp-stage { --p: 0; perspective: 1400px; }
+.lp-board {
+  transform: rotateX(calc((1 - var(--p)) * 14deg)) scale(calc(0.965 + var(--p) * 0.035));
+  transform-origin: 50% 100%;
+  animation: lp-fade 1000ms var(--ease-standard) 380ms both;
+  box-shadow: inset 0 1px 0 var(--glass-edge), var(--elev-illustration);
 }
+.lp-float {
+  translate: 0 calc(var(--p) * var(--depth, 0) * 1px);
+  animation: lp-rise 900ms var(--ease-standard) both;
+  animation-delay: calc(var(--i, 0) * 160ms + 900ms);
+}
+.lp-fade { animation: lp-fade 900ms var(--ease-standard) 1100ms both; }
+@keyframes lp-fade { from { opacity: 0; } }
 
-.lp-par {
-  transform: translate3d(0, calc(var(--p) * var(--depth, 0) * 1px), 0);
-  will-change: transform;
-}
-.lp-card { animation: lp-card-in 640ms var(--ease-standard) both; animation-delay: calc(var(--i, 0) * 140ms + 420ms); }
-@keyframes lp-card-in {
-  from { opacity: 0; transform: translate3d(var(--fx, 0px), var(--fy, 16px), 0); }
-  to { opacity: 1; transform: translate3d(0, 0, 0); }
-}
+.lp-draw,
+.fa-draw { stroke-dasharray: 1; }
+.lp-draw { animation: lp-draw 1400ms var(--ease-standard) 700ms both; }
+@keyframes lp-draw { from { stroke-dashoffset: 1; } }
 
-.lp-draw {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: lp-draw 1000ms var(--ease-standard) both;
-  animation-delay: calc(var(--i, 0) * 200ms + 1000ms);
-}
-@keyframes lp-draw { to { stroke-dashoffset: 0; } }
+.lp-bar { transform-origin: bottom; animation: lp-bar 900ms var(--ease-standard) both; animation-delay: calc(var(--i, 0) * 60ms + 800ms); }
+@keyframes lp-bar { from { transform: scaleY(0); } }
 
-.lp-dots { animation: lp-travel 9s linear infinite; }
-@keyframes lp-travel { to { stroke-dashoffset: -20; } }
+/* feature scenes play when their card is revealed */
+.fa-pop { opacity: 1; }
+[data-in] .fa-pop { animation: fa-pop 500ms var(--ease-standard) backwards; animation-delay: calc(var(--i, 0) * 55ms + 200ms); }
+@keyframes fa-pop { from { opacity: 0; transform: scale(0.6); } }
+.fa-pop { transform-box: fill-box; transform-origin: center; }
+[data-in] .fa-draw { animation: lp-draw 1300ms var(--ease-standard) 300ms both; }
+[data-in] .fa-grow { transform-origin: left; animation: fa-grow 1000ms var(--ease-standard) backwards; animation-delay: calc(var(--i, 0) * 120ms + 250ms); }
+@keyframes fa-grow { from { transform: scaleX(0); } }
+.fa-slide { transform: translateX(14px) rotate(1.5deg); }
+[data-in] .fa-slide { animation: fa-slide 900ms var(--ease-standard) 500ms backwards; }
+@keyframes fa-slide { from { transform: none; } }
+[data-in] .fa-scan { animation: fa-scan 2.6s var(--ease-standard) 300ms 3 both; }
+.fa-scan { transform: translateY(-100%); }
+@keyframes fa-scan { to { transform: translateY(260%); } }
 
-.lp-gauge {
-  stroke-dasharray: 0.64 1;
-  animation: lp-gauge 1000ms var(--ease-standard) 1300ms both;
+/* a soft light follows the pointer across a card */
+.spot { position: relative; isolation: isolate; }
+.spot::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  opacity: 0;
+  background: radial-gradient(22rem circle at var(--mx, 50%) var(--my, 50%), hsl(var(--sky) / 0.22), transparent 70%);
+  transition: opacity var(--duration-slow) var(--ease-standard);
 }
-@keyframes lp-gauge {
-  from { stroke-dashoffset: 0.64; }
-  to { stroke-dashoffset: 0; }
-}
+@media (hover: hover) { .spot:hover::before { opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .lp-hero::before,
-  .lp-hero::after,
-  .lp-dots { animation: none; }
-  .lp-line > span,
-  .lp-rise,
-  .lp-frame,
-  .lp-card,
-  .lp-draw,
-  .lp-gauge { animation: none; opacity: 1; transform: none; clip-path: none; stroke-dashoffset: 0; }
-  .lp-par { transform: none; will-change: auto; }
+  .lp-board { transform: none; }
+  .lp-float { translate: none; }
+  .lp-line > span, .lp-rise, .lp-board, .lp-float, .lp-fade, .lp-draw, .lp-bar,
+  [data-in] :is(.fa-pop, .fa-draw, .fa-grow, .fa-slide, .fa-scan) { animation: none; }
 }

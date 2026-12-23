@@ -114,7 +114,7 @@ export function SignalCard({
   return (
     <div
       className={cn(
-        "rounded-md p-5",
+        "p-5",
         interactive ? "card-tactile" : "card-refined",
         className
       )}

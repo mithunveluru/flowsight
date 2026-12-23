@@ -150,6 +150,12 @@ export function accentForPath(pathname: string | null): string {
   return match ? match[1] : "var(--accent-overview)";
 }
 
+/** The icon of the page a path belongs to, for its header. */
+export function iconForPath(pathname: string | null): LucideIcon {
+  if (isNavItemActive(pathname, SETTINGS_ITEM.href)) return Settings;
+  return navItems.find((i) => isNavItemActive(pathname, i.href))?.icon ?? Sun;
+}
+
 /** Which rail entry is current: a tab's href, "more" when the page lives under More, else null. */
 export function activeRailKey(pathname: string | null): string | null {
   const tab = railItems.find((i) => isNavItemActive(pathname, i.href));

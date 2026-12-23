@@ -130,7 +130,7 @@ export function ReviewForm({ receipt }: { receipt: Receipt }) {
       />
 
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-        <div className="lg:sticky lg:top-4">
+        <div className="lg:sticky lg:top-20">
           <ReceiptImagePanel receipt={receipt} />
         </div>
 

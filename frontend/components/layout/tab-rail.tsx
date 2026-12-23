@@ -10,10 +10,11 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { tabClass } from "@/components/ui/tabs";
 import { RECENT_RECEIPTS_SIZE, useRecentReceipts } from "@/features/receipts/hooks";
 import { countDrafts } from "@/features/today/logic";
+import { CaptureMenu } from "./capture-menu";
 import { RECEIPT_INBOX_HREF, activeRailKey, moreItems, railItems } from "./nav";
 import { centerScrollLeft } from "./rail-core";
 
-/** Product tab rail: the primary sections as tabs, everything else under More. Scrolls sideways when narrow. */
+/** Navigation for narrow screens: the primary sections in a glass strip, everything else under More. The sidebar takes over from lg. */
 export function TabRail() {
   const pathname = usePathname();
   const active = activeRailKey(pathname);
@@ -34,9 +35,9 @@ export function TabRail() {
   }, [active, reduced]);
 
   return (
-    <nav aria-label="Main" className="shrink-0 border-b border-border bg-canvas">
-      <div ref={scroller} className="overflow-x-auto px-3 [scrollbar-width:none] sm:px-6 lg:px-8 [&::-webkit-scrollbar]:hidden">
-        <div ref={ref} className="relative flex w-max min-w-full items-end">
+    <nav aria-label="Main" className="glass-bar flex items-center rounded-lg pr-1.5 lg:hidden">
+      <div ref={scroller} className="min-w-0 flex-1 overflow-x-auto rounded-l-lg px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div ref={ref} className="relative flex w-max min-w-full items-center">
           {railItems.map((item) => {
             const current = active === item.href;
             const badge = item.href === RECEIPT_INBOX_HREF && drafts > 0 ? drafts : null;
@@ -79,6 +80,7 @@ export function TabRail() {
           {geometry && <TabUnderline x={geometry.x} width={geometry.width} />}
         </div>
       </div>
+      <CaptureMenu compact className="ml-1.5" />
     </nav>
   );
 }

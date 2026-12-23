@@ -46,9 +46,9 @@ export function BarList({
             </span>
             <span className="shrink-0 tabular-nums text-ink">{format(item.value)}</span>
           </div>
-          <div className="mt-sp-xs h-2 w-full overflow-hidden rounded-sm bg-band" aria-hidden="true">
+          <div className="mt-sp-xs h-2 w-full overflow-hidden rounded-full bg-band" aria-hidden="true">
             <m.div
-              className="h-full w-full origin-left"
+              className="h-full w-full origin-left rounded-full"
               style={{ backgroundColor: color }}
               initial={{ scaleX: reduced ? item.value / max : 0, opacity: reduced ? 0 : 1 }}
               animate={{ scaleX: seen || reduced ? item.value / max : 0, opacity: 1 }}

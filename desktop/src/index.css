@@ -1,5 +1,6 @@
 @import "../../frontend/app/tokens.css";
 @import "../../frontend/app/motion.css";
+@import "../../frontend/app/glass.css";
 
 @tailwind base;
 @tailwind components;

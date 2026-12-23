@@ -91,7 +91,7 @@ export function CsvImport() {
         }}
         className={cn(
           "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed px-6 py-10 text-center transition-colors focus-within:ring-2 focus-within:ring-ring",
-          dragging ? "border-primary bg-band-blue" : "border-input hover:bg-chrome"
+          dragging ? "border-primary bg-band-blue" : "border-input bg-[var(--glass-well)] hover:border-primary"
         )}
       >
         <input
@@ -195,7 +195,7 @@ function DetectedColumns({ preview }: { preview: CsvPreview }) {
       <h3 className="text-overline mb-2">Columns we recognised</h3>
       <ul className="flex flex-wrap gap-2">
         {entries.map(([role, index]) => (
-          <li key={role} className="rounded-md bg-chrome px-2.5 py-1 text-xs text-muted-foreground">
+          <li key={role} className="glass-well rounded-md px-2.5 py-1 text-xs text-muted-foreground">
             <span className="font-medium text-foreground">{ROLE_LABEL[role]}</span> · {preview.headers[index]}
           </li>
         ))}

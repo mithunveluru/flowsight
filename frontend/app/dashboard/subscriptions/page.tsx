@@ -84,7 +84,6 @@ export default function RecurringPage() {
   return (
     <div className="space-y-sp-hero">
       <TitleRow
-        rule={false}
         title="Subscriptions"
         description="The recurring charges we spotted in your history. Confirm the real ones and dismiss the rest so we get it right."
         actions={
@@ -120,7 +119,7 @@ export default function RecurringPage() {
         />
       ) : (
         <>
-          <Surface tone="blue" className="grid gap-sp-giant p-sp-max sm:grid-cols-2 lg:grid-cols-4">
+          <Surface tone="tint" className="grid gap-sp-giant p-sp-max sm:grid-cols-2 lg:grid-cols-4">
             <Stat label="Per month"><CountUp value={Math.round(totalMonthly)} format={rupee} /></Stat>
             <Stat label="Per year"><CountUp value={Math.round(totalAnnual)} format={rupee} /></Stat>
             <Stat label="Recurring charges"><CountUp value={patterns.length} format={String} /></Stat>
@@ -204,7 +203,7 @@ function Section({
           <span className="text-ty-link font-normal text-ink-meta">{count}</span>
         </h2>
         <p className="mb-sp-wide mt-sp-xs text-sm text-ink-meta">{hint}</p>
-        <div className="relative overflow-x-auto">{children}</div>
+        <div className="glass relative overflow-x-auto rounded-lg">{children}</div>
       </section>
     </Reveal>
   );

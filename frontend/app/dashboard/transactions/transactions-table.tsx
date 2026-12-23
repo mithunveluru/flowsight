@@ -257,7 +257,7 @@ export function TransactionsTable() {
           />
         )
       ) : (
-        <div className="isolate overflow-hidden rounded-md bg-canvas">
+        <div className="glass isolate overflow-hidden rounded-lg">
           <ScrollBinder target={scrollRef} onScroll={setScrollTop} />
           <Table
             containerRef={scrollRef}
@@ -352,7 +352,7 @@ const BulkBar = ({
   <div
     role="region"
     aria-label="Actions for selected transactions"
-    className="flex flex-wrap items-center gap-2 rounded-md bg-band-blue px-3 py-2"
+    className="flex flex-wrap items-center gap-2 glass-tint rounded-md px-3 py-2"
   >
     <span className="text-sm font-medium tabular-nums">{count} selected</span>
     <Select value="" onValueChange={(v) => onAction({ type: "recategorize", category: v as TransactionCategory })} disabled={busy}>

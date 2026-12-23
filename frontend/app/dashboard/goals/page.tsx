@@ -19,7 +19,7 @@ import {
   SheetTitle,
 } from "@/components/ui/dialog";
 import { CountUp, Reveal } from "@/components/motion/primitives";
-import { Alert, ContentBand, SectionHead, Surface } from "@/components/insight/page-kit";
+import { Alert, SectionHead, Surface } from "@/components/insight/page-kit";
 import { ProgressBar, type ProgressTone } from "@/components/insight/progress";
 import { StatusMarker } from "@/components/ui/signals";
 import { goalsApi } from "@/features/goals/api";
@@ -101,7 +101,6 @@ export default function GoalsPage() {
   return (
     <div className="space-y-sp-max">
       <TitleRow
-        rule={false}
         title="Goals"
         description="Save toward what matters, and watch your progress over time."
         actions={
@@ -175,7 +174,7 @@ export default function GoalsPage() {
           )}
 
           {completed.length > 0 && (
-            <ContentBand tone="blue" space="md">
+            <section>
               <SectionHead title="Completed" count={completed.length} />
               <ul className="grid gap-sp-wide sm:grid-cols-2 lg:grid-cols-3">
                 {completed.map((g) => (
@@ -187,7 +186,7 @@ export default function GoalsPage() {
                   />
                 ))}
               </ul>
-            </ContentBand>
+            </section>
           )}
         </>
       )}
@@ -270,7 +269,7 @@ function GoalCard({
   const tone: ProgressTone = "primary";
 
   return (
-    <Surface as="li" tone="canvas" className="min-w-0">
+    <Surface as="li" className="min-w-0">
       <div className="flex items-start justify-between gap-sp-xl">
         <div className="min-w-0">
           <div className="flex items-center gap-sp-sm">
@@ -387,7 +386,7 @@ function GoalFormDrawer({
                     onClick={() => setSelectedIcon(ic)}
                     className={cn(
                       "flex h-11 w-11 items-center justify-center rounded-md text-ty-subhead transition-colors duration-fast",
-                      selectedIcon === ic ? "bg-band-blue text-ink ring-2 ring-primary" : "bg-chrome hover:bg-band"
+                      selectedIcon === ic ? "bg-band-blue text-ink ring-2 ring-primary" : "glass-well hover:bg-band"
                     )}
                   >
                     {ic}

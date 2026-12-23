@@ -44,7 +44,7 @@ export function AssistantPanel() {
   if (docked) {
     if (!open) return null;
     return (
-      <aside aria-label="Ask FlowSight" className="flex w-[380px] shrink-0 flex-col bg-chrome">
+      <aside aria-label="Ask FlowSight" className="glass-bar flex w-[360px] shrink-0 flex-col overflow-hidden rounded-lg">
         <AssistantBody onClose={() => setOpen(false)} />
       </aside>
     );
@@ -52,7 +52,7 @@ export function AssistantPanel() {
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetContent side="right" hideClose className="flex w-full max-w-md flex-col bg-chrome p-0">
+      <SheetContent side="right" hideClose className="flex w-full max-w-md flex-col p-0">
         <SheetTitle className="sr-only">Ask FlowSight</SheetTitle>
         <SheetDescription className="sr-only">Ask a question about your own spending. Answers are read-only.</SheetDescription>
         <AssistantBody onClose={() => setOpen(false)} />
@@ -106,7 +106,7 @@ function AssistantBody({ onClose }: { onClose: () => void }) {
                   <button
                     type="button"
                     onClick={() => submit(q)}
-                    className="press min-h-11 w-full rounded-md bg-canvas px-sp-xl py-sp-sm text-left text-sm text-ink transition-colors duration-fast hover:bg-band"
+                    className="press min-h-11 w-full glass rounded-md px-sp-xl py-sp-sm text-left text-sm text-ink transition-colors duration-fast hover:bg-band"
                   >
                     {q}
                   </button>
@@ -126,7 +126,7 @@ function AssistantBody({ onClose }: { onClose: () => void }) {
           e.preventDefault();
           submit(text);
         }}
-        className="bg-canvas p-sp-xl"
+        className="border-t border-[var(--glass-rule)] p-sp-xl"
       >
         <label htmlFor="assistant-question" className="sr-only">
           Your question
@@ -146,7 +146,7 @@ function AssistantBody({ onClose }: { onClose: () => void }) {
             rows={2}
             maxLength={MAX_QUESTION_LENGTH}
             placeholder="Ask about your spending"
-            className="min-h-11 flex-1 resize-none rounded-md bg-chrome px-sp-xl py-sp-sm text-sm text-ink placeholder:text-ink-meta focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="min-h-11 flex-1 resize-none rounded-md bg-[var(--glass-well)] px-sp-xl py-sp-sm text-sm text-ink placeholder:text-ink-meta focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
           <Button type="submit" size="sm" disabled={busy || !text.trim()} aria-label="Send question" className="h-11">
             {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Send className="h-4 w-4" aria-hidden="true" />}

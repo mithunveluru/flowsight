@@ -24,8 +24,8 @@ export function SampleDataBanner() {
     });
 
   return (
-    <div role="region" aria-label="Sample data" className="border-b border-border bg-brand-soft">
-      <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 text-sm sm:px-6 lg:px-12">
+    <div role="region" aria-label="Sample data" className="glass mb-4 rounded-lg">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 text-sm">
         <FlaskConical className="h-4 w-4 shrink-0 text-brand" strokeWidth={1.75} aria-hidden="true" />
         <p className="min-w-0 flex-1 text-foreground">
           {confirming

@@ -75,7 +75,7 @@ export default function ReceiptInboxPage() {
           }
         />
       ) : (
-        <div className="overflow-hidden rounded-md">
+        <div className="glass overflow-hidden rounded-lg">
           {/* relative keeps the sr-only header cell inside the scroller, where it would otherwise widen the page */}
           <div className="relative overflow-x-auto">
             <table className="w-full text-sm">

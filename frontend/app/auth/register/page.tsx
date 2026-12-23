@@ -85,7 +85,7 @@ export default function RegisterPage() {
           </p>
         </header>
 
-        <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
+        <form method="post" onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
           {errors.root && (
             <div className="rounded-md bg-warning-soft px-3.5 py-2.5 text-sm text-warning">
               {errors.root.message}

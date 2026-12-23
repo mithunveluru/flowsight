@@ -3,16 +3,16 @@
 
 export const DURATION_MS = {
   fast: 120,
-  base: 200,
-  slow: 320,
-  reveal: 560,
+  base: 240,
+  slow: 420,
+  reveal: 700,
   draw: 1000,
 } as const;
 
 // Draws and count-ups may run anywhere in this window.
 export const DRAW_RANGE_MS = [900, 1200] as const;
 
-export const EASE_STANDARD = [0.2, 0, 0, 1] as const;
+export const EASE_STANDARD = [0.22, 1, 0.36, 1] as const;
 export const EASE_EXIT = [0.4, 0, 1, 1] as const;
 // ease-in-out for ambient loops
 export const EASE_LOOP = [0.45, 0, 0.55, 1] as const;

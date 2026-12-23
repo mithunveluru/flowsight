@@ -1,5 +1,6 @@
 @import "./tokens.css";
 @import "./motion.css";
+@import "./glass.css";
 
 @tailwind base;
 @tailwind components;
@@ -16,10 +17,11 @@
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
     font-variation-settings: normal;
+    background-color: hsl(var(--page));
   }
 
   body {
-    @apply bg-background font-normal text-foreground;
+    @apply font-normal text-foreground;
     letter-spacing: 0;
     text-wrap: pretty;
   }
@@ -50,19 +52,23 @@
   h1, h2, h3, h4, h5, h6 {
     @apply font-medium;
     color: hsl(var(--ink));
-    letter-spacing: 0;
+    letter-spacing: -0.012em;
     text-wrap: balance;
+  }
+  h1, h2 {
+    font-family: var(--font-display, var(--font-sans)), system-ui, sans-serif;
+    letter-spacing: -0.015em;
   }
 
   /* Dense table tier: the subhead role scaled to 14px over caption cells. */
   table { @apply w-full text-sm; }
   thead tr {
-    @apply border-b border-hairline;
+    @apply border-b border-border;
     background-color: transparent;
   }
   thead th {
     @apply px-4 py-3 text-left text-sm font-medium;
-    color: hsl(var(--ink));
+    color: hsl(var(--ink-meta));
   }
   tbody tr {
     @apply border-b border-border last:border-0;
@@ -73,32 +79,27 @@
     color: hsl(var(--ink-body));
   }
   tbody tr:hover {
-    background-color: hsl(var(--chrome));
+    background-color: var(--glass-well);
   }
 
   code, kbd, pre { @apply font-mono; }
 }
 
 @layer components {
-  /* Cards sit on the canvas with the soft rule and an 8px corner; no shadow, no lift. */
-  .card-refined {
-    @apply rounded-md border border-border bg-card;
-  }
-  .card-tactile {
-    @apply rounded-md border border-border bg-card;
-    transition: border-color var(--duration-fast) var(--ease-standard);
-  }
-  .card-tactile:hover {
-    border-color: hsl(var(--hairline));
+  /* The page light: four soft pools of colour, fixed behind everything. Static, so nothing repaints on scroll. */
+  @media print { .ambient { display: none; } }
+  .ambient {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(52rem 40rem at 8% -8%, hsl(var(--aura-1)), transparent 70%),
+      radial-gradient(46rem 38rem at 100% 4%, hsl(var(--aura-2)), transparent 70%),
+      radial-gradient(48rem 36rem at 88% 104%, hsl(var(--aura-3)), transparent 70%),
+      radial-gradient(50rem 40rem at -4% 100%, hsl(var(--aura-4)), transparent 70%);
   }
 
-  .elev-1, .elev-2, .elev-3 { box-shadow: none; }
-
-  /* Only illustration cards (UI depicted inside imagery) carry a shadow. */
-  .card-illustration {
-    @apply rounded-md bg-card;
-    box-shadow: var(--elev-illustration);
-  }
 
   .link {
     color: hsl(var(--primary));
@@ -108,34 +109,6 @@
   .link:hover { text-decoration: underline; color: hsl(var(--primary-hover)); }
   /* a link inside running text is never told apart by colour alone */
   .link-inline { text-decoration: underline; }
-
-  /* The shell page column; --page-pad-y is shared with the full-bleed offsets. */
-  .page-column {
-    --page-pad-y: 1.5rem;
-    padding-block: var(--page-pad-y);
-  }
-  @media (min-width: 640px) { .page-column { --page-pad-y: 2rem; } }
-  @media (min-width: 1024px) { .page-column { --page-pad-y: 3rem; } }
-
-  /* Edge to edge inside .page-column; the shell scroll area is the size container. */
-  .full-bleed {
-    width: 100vw;
-    margin-inline: calc(50% - 50vw);
-  }
-  @supports (width: 1cqw) {
-    .full-bleed {
-      width: 100cqw;
-      margin-inline: calc(50% - 50cqw);
-    }
-  }
-  .full-bleed-top { margin-top: calc(-1 * var(--page-pad-y)); }
-  .full-bleed-bottom { margin-bottom: calc(-1 * var(--page-pad-y)); }
-
-  /* Bands: full-bleed flat zones. Optional curved top edge for the lavender kind. */
-  .band-curve-top {
-    border-top-left-radius: 50% 24px;
-    border-top-right-radius: 50% 24px;
-  }
 
   /* ----- type scale used by dashboards (dense tier) ----- */
   .text-display {
@@ -196,11 +169,11 @@
     color: hsl(var(--sidebar-fg));
   }
   .nav-item-default:hover {
-    background-color: hsl(var(--band));
+    background-color: var(--glass-well);
     color: hsl(var(--sidebar-fg-active));
   }
   .nav-item-active {
-    background-color: hsl(var(--band-blue));
+    background-color: hsl(var(--primary) / 0.08);
     color: hsl(var(--primary));
     font-weight: 500;
   }
@@ -242,15 +215,15 @@
     100% { transform: translateX(100%); }
   }
 
-  /* Gradients are kept for the one atmospheric surface; both now resolve to flat bands. */
-  .surface-gradient,
-  .surface-gradient-emerald {
-    background: hsl(var(--card));
-  }
-  .hero-navy {
-    background: linear-gradient(100deg, hsl(var(--navy)) 0%, hsl(var(--navy)) 30%, hsl(var(--primary-deep)) 100%);
+  /* Deep water: the one dark surface, for the sign-in panel and the closing call to action. */
+  .surface-deep {
+    background:
+      radial-gradient(34rem 26rem at 100% 0%, hsl(190 85% 45% / 0.42), transparent 70%),
+      radial-gradient(34rem 26rem at 0% 100%, hsl(252 75% 60% / 0.34), transparent 70%),
+      linear-gradient(150deg, hsl(222 62% 14%), hsl(222 76% 26%));
     color: hsl(var(--on-primary));
   }
+  .surface-deep :is(h1, h2, h3) { color: hsl(var(--on-primary)); }
 }
 
 @layer utilities {
@@ -260,6 +233,7 @@
       background-color var(--duration-fast) var(--ease-standard),
       color var(--duration-fast) var(--ease-standard),
       border-color var(--duration-fast) var(--ease-standard),
+      box-shadow var(--duration-base) var(--ease-standard),
       transform var(--duration-fast) var(--ease-standard);
   }
   .press:active:not(:disabled) { transform: translateY(1px); }
