@@ -62,7 +62,7 @@ services:
       - key: RECEIPT_OCR_URL
         value: ""
       - key: GROQ_API_KEY
-        sync: false          # optional; only used by the OCR microservice
+        sync: false          # optional; also used by the LLM features when they are on
 
 databases:
   - name: flowsight-db

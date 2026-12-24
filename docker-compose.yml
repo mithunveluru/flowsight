@@ -1,5 +1,8 @@
 services:
+  # Optional second OCR engine, off unless asked for: it sends the whole receipt photo to Groq.
+  #   RECEIPT_OCR_URL=http://receipt-ocr:8000 docker compose --profile receipt-ocr up
   receipt-ocr:
+    profiles: [receipt-ocr]
     container_name: flowsight-receipt-ocr
     build:
       # Pinned to a specific commit for reproducible builds. Bump this SHA to
@@ -49,27 +52,31 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/flowsight
       DB_USERNAME: flowsight
       DB_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
-      JWT_SECRET: ${JWT_SECRET}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
+      TZ: ${APP_TIMEZONE:-Asia/Kolkata}
       # short-lived access token; sessions persist via rotating refresh tokens
       JWT_EXPIRATION: ${JWT_EXPIRATION:-900000}
       REFRESH_TOKEN_EXPIRATION: ${REFRESH_TOKEN_EXPIRATION:-1209600000}
       # Web app + Tauri desktop (dev server 1420 and tauri://localhost / http://tauri.localhost webview origins)
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3007,http://localhost:1420,tauri://localhost,http://tauri.localhost}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
-      RECEIPT_OCR_URL: ${RECEIPT_OCR_URL:-http://receipt-ocr:8000}
+      RECEIPT_OCR_URL: ${RECEIPT_OCR_URL:-}
       RECEIPT_OCR_BACKOFF: ${RECEIPT_OCR_BACKOFF:-10m}
       # local stack serves models out of the box; every ML call still falls back to rules
       ML_SERVICE_URL: ${ML_SERVICE_URL:-http://ml-service:8000}
       ML_SERVICE_TOKEN: ${ML_SERVICE_TOKEN:-local-dev-ml-token}
-      # capability switches must match the ml-service container's
-      ML_OCR_ENABLED: ${ML_OCR_ENABLED:-true}
-      ML_OCR_TIMEOUT: ${ML_OCR_TIMEOUT:-60s}
+      # these decide what is used; ml-service itself always offers every capability
       ML_CATEGORIZER_ENABLED: ${ML_CATEGORIZER_ENABLED:-true}
       ML_CATEGORIZER_SHADOW: ${ML_CATEGORIZER_SHADOW:-false}
       ML_MERCHANT_EMBEDDINGS_ENABLED: ${ML_MERCHANT_EMBEDDINGS_ENABLED:-true}
+      ML_MERCHANT_EMBEDDINGS_SHADOW: ${ML_MERCHANT_EMBEDDINGS_SHADOW:-false}
       ML_RECURRING_SCORER_ENABLED: ${ML_RECURRING_SCORER_ENABLED:-true}
       ML_RECURRING_SCORER_SHADOW: ${ML_RECURRING_SCORER_SHADOW:-false}
       ML_FORECASTER_ENABLED: ${ML_FORECASTER_ENABLED:-true}
+      ML_FORECASTER_SHADOW: ${ML_FORECASTER_SHADOW:-false}
+      ML_OCR_ENABLED: ${ML_OCR_ENABLED:-true}
+      ML_OCR_SHADOW: ${ML_OCR_SHADOW:-false}
+      ML_OCR_TIMEOUT: ${ML_OCR_TIMEOUT:-60s}
       OCR_TESSERACT_LANGUAGES: ${OCR_TESSERACT_LANGUAGES:-eng}
       GROQ_MERCHANT_MODEL: ${GROQ_MERCHANT_MODEL:-openai/gpt-oss-20b,llama-3.1-8b-instant}
       MERCHANT_LLM_ENABLED: ${MERCHANT_LLM_ENABLED:-false}
@@ -77,9 +84,11 @@ services:
       LLM_ENABLED: ${LLM_ENABLED:-false}
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.groq.com/openai/v1}
       LLM_MODEL: ${LLM_MODEL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-${GROQ_API_KEY:-}}
       LLM_CONNECT_TIMEOUT_MS: ${LLM_CONNECT_TIMEOUT_MS:-2000}
       LLM_TIMEOUT_MS: ${LLM_TIMEOUT_MS:-8000}
       ASSISTANT_RATE_LIMIT_PER_HOUR: ${ASSISTANT_RATE_LIMIT_PER_HOUR:-30}
+      UPLOAD_DIR: /var/lib/flowsight/receipts
       RECEIPT_IMAGE_STORE: ${RECEIPT_IMAGE_STORE:-local}
       RECEIPT_IMAGE_MAX_LONG_SIDE: ${RECEIPT_IMAGE_MAX_LONG_SIDE:-2000}
       RECEIPT_IMAGE_JPEG_QUALITY: ${RECEIPT_IMAGE_JPEG_QUALITY:-0.8}
@@ -105,13 +114,13 @@ services:
       # DEV ONLY: returns the reset link in the /forgot-password response so the
       # flow is testable without a verified email domain. Keep false in prod.
       PASSWORD_RESET_DEV_EXPOSE_LINK: ${PASSWORD_RESET_DEV_EXPOSE_LINK:-false}
+    volumes:
+      - app_files:/var/lib/flowsight
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
       postgres:
         condition: service_healthy
-      receipt-ocr:
-        condition: service_started
     restart: unless-stopped
 
   ml-service:
@@ -121,16 +130,15 @@ services:
     environment:
       ML_SERVICE_TOKEN: ${ML_SERVICE_TOKEN:-local-dev-ml-token}
       ML_MODEL_DIR: /models
-      ML_OCR_ENABLED: ${ML_OCR_ENABLED:-true}
+      ML_CATEGORIZER_ENABLED: "true"
+      ML_MERCHANT_EMBEDDINGS_ENABLED: "true"
+      ML_RECURRING_SCORER_ENABLED: "true"
+      ML_FORECASTER_ENABLED: "true"
+      ML_OCR_ENABLED: "true"
       ML_OCR_LLM_ENABLED: ${ML_OCR_LLM_ENABLED:-false}
       ML_OCR_LLM_MODEL: ${ML_OCR_LLM_MODEL:-}
-      ML_OCR_LLM_API_KEY: ${GROQ_API_KEY:-}
-      ML_CATEGORIZER_ENABLED: ${ML_CATEGORIZER_ENABLED:-true}
-      ML_CATEGORIZER_SHADOW: ${ML_CATEGORIZER_SHADOW:-false}
-      ML_MERCHANT_EMBEDDINGS_ENABLED: ${ML_MERCHANT_EMBEDDINGS_ENABLED:-true}
-      ML_RECURRING_SCORER_ENABLED: ${ML_RECURRING_SCORER_ENABLED:-true}
-      ML_RECURRING_SCORER_SHADOW: ${ML_RECURRING_SCORER_SHADOW:-false}
-      ML_FORECASTER_ENABLED: ${ML_FORECASTER_ENABLED:-true}
+      ML_OCR_LLM_URL: ${ML_OCR_LLM_URL:-https://api.groq.com/openai/v1}
+      ML_OCR_LLM_API_KEY: ${ML_OCR_LLM_API_KEY:-${GROQ_API_KEY:-}}
     volumes:
       - ml_models:/models
     ports:
@@ -147,9 +155,9 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8080}
     container_name: flowsight-frontend
-    environment:
-      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8080}
     ports:
       - "127.0.0.1:3007:3000"
     depends_on:
@@ -158,4 +166,5 @@ services:
 
 volumes:
   postgres_data:
+  app_files:
   ml_models:

@@ -54,12 +54,16 @@ services:
       ML_SERVICE_URL: http://ml-service:8000
       ML_SERVICE_TOKEN: ${ML_SERVICE_TOKEN:?set ML_SERVICE_TOKEN in .env}
       ML_OCR_TIMEOUT: 60s
+      UPLOAD_DIR: /var/lib/flowsight/receipts
       # these switches must match the ml-service ones below
       ML_OCR_ENABLED: "true"
       ML_CATEGORIZER_ENABLED: "true"
       ML_MERCHANT_EMBEDDINGS_ENABLED: "true"
       ML_RECURRING_SCORER_ENABLED: "true"
       ML_FORECASTER_ENABLED: "true"
+    volumes:
+      # report PDFs and receipt review copies survive an update
+      - app_files:/var/lib/flowsight
     depends_on:
       postgres:
         condition: service_healthy
@@ -81,4 +85,5 @@ services:
 
 volumes:
   caddy_data:
+  app_files:
   postgres_data:

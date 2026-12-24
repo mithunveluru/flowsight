@@ -10,6 +10,11 @@ read -rp "This replaces everything in the server's database. Type yes to go on: 
 [ "$ok" = yes ] || exit 1
 
 docker compose stop backend
+umask 077
+mkdir -p backups
+safety="backups/before-restore-$(date +%F-%H%M%S).dump"
+docker compose exec -T postgres pg_dump -U flowsight -Fc flowsight > "$safety"
+echo "Saved the current database to $safety. Delete it once the restore looks right."
 docker compose exec -T postgres dropdb -U flowsight --if-exists --force flowsight
 docker compose exec -T postgres createdb -U flowsight flowsight
 docker compose exec -T postgres pg_restore -U flowsight -d flowsight --no-owner --no-acl --exit-on-error < "$file"

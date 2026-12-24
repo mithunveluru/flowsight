@@ -15,7 +15,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         tesseract-ocr \
         tesseract-ocr-eng \
     && rm -rf /var/lib/apt/lists/*
-RUN groupadd -g 1001 appgroup && useradd -u 1001 -g appgroup -s /bin/sh -m appuser
+RUN groupadd -g 1001 appgroup && useradd -u 1001 -g appgroup -s /bin/sh -m appuser \
+    && install -d -o appuser -g appgroup /var/lib/flowsight
+# "Today" and "this month" are read from the server clock. In UTC, a user in India could not enter
+# today's transaction before 05:30.
+ENV TZ=Asia/Kolkata
 WORKDIR /app
 COPY --from=builder --chown=appuser:appgroup /build/out/lib ./lib
 COPY --from=builder --chown=appuser:appgroup /build/out/app.jar app.jar
