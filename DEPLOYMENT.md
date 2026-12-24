@@ -60,8 +60,8 @@ the two variables above. Locally you can still use `EMAIL_PROVIDER=gmail`.
 ### Migrations
 
 Flyway runs the migrations automatically on boot, in version order. The ML
-upgrade adds V15 to V21, all additive (new tables and nullable or constant-default
-columns, no drops or renames), so the previous backend version keeps working
+upgrade adds V15 to V21 and a later release adds V22, all additive (new tables, indexes and
+nullable or constant-default columns, no drops or renames), so the previous backend version keeps working
 against the migrated schema.
 
 | Version | What it adds |
@@ -73,6 +73,7 @@ against the migrated schema.
 | `V19__recurring_scores` | Scoring columns on `recurring_patterns` |
 | `V20__insight_feedback` | `recommendation_kind_stats` |
 | `V21__receipt_image_retention` | `image_expires_at` and `image_deleted_at` on `receipts` |
+| `V22__transactions_receipt_index` | Index on `transactions.receipt_id` |
 
 Things to check before the first deploy that includes them:
 
@@ -81,7 +82,7 @@ Things to check before the first deploy that includes them:
   create it. If the database role cannot create extensions, V16 fails and the
   backend does not boot. Try it on a staging database first, or create the
   extension once as a privileged role.
-- **Do not renumber or reorder.** Apply V15 to V21 in order. A database that
+- **Do not renumber or reorder.** Apply V15 to V22 in order. A database that
   already ran a later version cannot pick up an earlier one without Flyway's
   out-of-order setting.
 - **V21 expires old receipt images.** It marks every existing receipt image as
@@ -115,8 +116,7 @@ authentication; every other route needs the bearer token.
 | `ML_SERVICE_TOKEN` | A long random value | Required. With no token, ml-service rejects every request except `/health`. Must equal the backend's `ML_SERVICE_TOKEN`. |
 | `ML_MODEL_DIR` | `/models` (image default) | Where model artifacts and the registry manifest live. |
 | `ML_BOOTSTRAP` | `true` (default) | On boot, any capability the registry has never seen gets its bundled baseline model registered as active. A capability an operator already registered, retired or put in shadow is left alone. Set `false` to manage versions by hand. |
-| `ML_<CAP>_ENABLED` | `true` / `false` | Serve the capability. Off by default. |
-| `ML_<CAP>_SHADOW` | `true` / `false` | Shadow mode: the backend keeps the rule-based answer and logs the model's. |
+| `ML_<CAP>_ENABLED` | `true` / `false` | Serve the capability. Off by default. Needed for shadow mode as well. |
 | `ML_OCR_LLM_ENABLED`, `ML_OCR_LLM_MODEL`, `ML_OCR_LLM_URL`, `ML_OCR_LLM_API_KEY`, `ML_OCR_LLM_TIMEOUT` | off, empty, Groq URL, empty, `20` | Optional vision pass for OCR. See [Optional LLM features](#optional-llm-features). |
 
 `<CAP>` is one of `CATEGORIZER`, `MERCHANT_EMBEDDINGS`, `RECURRING_SCORER`,
@@ -125,8 +125,9 @@ active model version is registered for it.
 
 ### Connecting the backend
 
-Set these on the backend service. The `ENABLED` and `SHADOW` flags must match
-the ones on ml-service.
+Set these on the backend service. A capability must also be enabled on ml-service.
+The backend's own flags then decide what users get: `ENABLED` uses the model's answer,
+`SHADOW` alone keeps the rule-based answer and logs what the model would have said.
 
 | Variable | Value | Notes |
 |---|---|---|
@@ -139,8 +140,9 @@ Every flag defaults to off on the backend, so deploying the backend alone
 changes nothing. docker-compose is the exception: it turns the capabilities on
 for local development, because the bundled baselines ship in the image.
 
-A safe rollout for each capability is: set `SHADOW=true` on both services, watch
-`prediction_log` and the ml-service logs, then switch to `ENABLED=true`.
+A safe rollout for each capability is: set `ENABLED=true` on
+ml-service and only `SHADOW=true` on the backend, watch `prediction_log` and the
+ml-service logs, then set `ENABLED=true` on the backend.
 
 ### Production token
 
@@ -168,7 +170,9 @@ deterministic output.
 |---|---|---|
 | Insight narratives and the Ask FlowSight assistant | `LLM_ENABLED` (default `false`) | Also needs `LLM_MODEL`; no model name is assumed. `LLM_API_KEY` defaults to `GROQ_API_KEY`. `LLM_BASE_URL` can point to any OpenAI-compatible endpoint. Numbers in model output are validated against the supplied facts, and the deterministic text is used on any failure. |
 | Merchant naming for names nothing else could resolve | `MERCHANT_LLM_ENABLED` (default `false`) | Also needs `MERCHANT_LLM_MODEL`. Input is redacted. |
-| Receipt merchant adjudication and the `receipt-ocr` service | `GROQ_API_KEY` | `GROQ_MERCHANT_MODEL` lists preferred models. If none is available to the key, heuristics answer. |
+| Receipt merchant adjudication | `GROQ_API_KEY` | Setting the key is enough to turn this on. Receipt text is sent with phone numbers, cards, tax IDs and emails masked. |
+| `receipt-ocr` service | `RECEIPT_OCR_URL` | Sends the whole receipt photo to Groq, unmasked. Not part of the Blueprint. |
+| Merchant model choice | `GROQ_MERCHANT_MODEL` | Lists preferred models. If none is available to the key, heuristics answer. |
 | Vision pass in ml-service OCR | `ML_OCR_LLM_ENABLED` plus `ML_OCR_LLM_MODEL` | The receipt image is sent to the configured endpoint with detected personal text blacked out. Treat enabling it as a privacy decision. |
 
 The Groq key is optional: leave `GROQ_API_KEY` unset and the app still runs.

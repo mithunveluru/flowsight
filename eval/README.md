@@ -23,7 +23,7 @@ The other modes call a running service and score synthetic receipts only:
 
 ```
 RECEIPT_OCR_URL=http://127.0.0.1:8001 GROQ_API_KEY=... eval/run.sh --mode llm
-ML_SERVICE_URL=http://127.0.0.1:8000 ML_SERVICE_TOKEN=... eval/run.sh --mode ml-service
+ML_SERVICE_URL=http://127.0.0.1:8002 ML_SERVICE_TOKEN=... eval/run.sh --mode ml-service
 ```
 
 `llm` calls the receipt-ocr vision service exactly as the backend does (its answer is
