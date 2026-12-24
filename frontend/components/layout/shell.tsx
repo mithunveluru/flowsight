@@ -9,7 +9,7 @@ import { NavDrawer } from "./nav-drawer";
 import { Sidebar } from "./sidebar";
 import { TabRail } from "./tab-rail";
 import { SampleDataBanner } from "./sample-data-banner";
-import { accentForPath, locate } from "./nav";
+import { accentForPath } from "./nav";
 import { AssistantProvider, useAssistant } from "@/components/assistant/assistant-context";
 import { AssistantPanel } from "@/components/assistant/assistant-panel";
 
@@ -40,17 +40,6 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [assistant]);
-
-  // the pages are client components and cannot export a title of their own
-  useEffect(() => {
-    const label = locate(pathname)?.label;
-    if (!label) return;
-    const before = document.title;
-    document.title = `${label} - FlowSight`;
-    return () => {
-      document.title = before;
-    };
-  }, [pathname]);
 
   return (
     <div
