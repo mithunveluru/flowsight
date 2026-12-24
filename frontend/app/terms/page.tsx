@@ -3,7 +3,7 @@ import { LegalPage, type LegalSection } from "@/components/legal/LegalPage";
 import { LEGAL } from "@/components/legal/legal-config";
 
 export const metadata: Metadata = {
-  title: "Terms of Service | FlowSight",
+  title: "Terms of Service",
   description: "The terms that govern your use of FlowSight.",
 };
 

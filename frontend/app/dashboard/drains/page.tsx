@@ -44,7 +44,7 @@ export default function LeaksPage() {
     <div className="space-y-sp-hero">
       <TitleRow
         title="Money drains"
-        description="Forgotten subscriptions, creeping prices, small daily habits, and fees quietly adding up, with what you would save by fixing them."
+        description="Duplicate subscriptions, creeping prices, small daily habits, and fees quietly adding up, with what you would save by fixing them."
         actions={
           <Button variant="outline" className="coarse:h-11" onClick={() => query.refetch()} disabled={scanning || loading}>
             <RefreshCw className={cn(scanning && "animate-spin")} aria-hidden="true" />

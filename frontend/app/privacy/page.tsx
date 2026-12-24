@@ -3,7 +3,7 @@ import { LegalPage, type LegalSection } from "@/components/legal/LegalPage";
 import { LEGAL } from "@/components/legal/legal-config";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy | FlowSight",
+  title: "Privacy Policy",
   description: "How FlowSight collects, uses, and protects the financial data you provide.",
 };
 
@@ -99,15 +99,18 @@ const sections: LegalSection[] = [
       <>
         <p>
           When you upload a receipt image, we process it to extract details like the merchant,
-          amount, and date. Extraction may be performed by an automated on-device OCR engine and, if
-          configured, by a third-party OCR service to which the receipt image is sent for
-          processing.
+          amount, and date. This is done by OCR software on our own servers. Two optional features can
+          involve an outside AI provider: one sends the receipt&apos;s text with phone numbers, card
+          numbers, tax IDs, and email addresses masked, to identify an unclear merchant; the other sends
+          the receipt image, to read it a second time. Both are off unless the operator of this service
+          turns them on.
         </p>
         <p>
           Automated extraction can be <strong>inaccurate</strong>. Results are presented to you as a
           draft: nothing is saved as a transaction until you review the extracted values, correct
-          anything that is wrong, and confirm. Uploaded images are stored to support that review and
-          your records; you can delete a receipt at any time.
+          anything that is wrong, and confirm. We keep a reduced copy of the image, without its location
+          and camera details, to support that review. It is deleted after 7 days, or 24 hours after you
+          confirm the receipt, whichever comes first. You can delete a receipt at any time.
         </p>
       </>
     ),
@@ -188,7 +191,8 @@ const sections: LegalSection[] = [
     body: (
       <p>
         We keep your data while your account is active so the service works. You can delete individual
-        transactions, receipts, budgets, and goals at any time. Deleting your account in Settings
+        transactions, receipts, budgets, and goals at any time. Receipt images are deleted on the
+        schedule described above. Deleting your account in Settings
         removes it and everything in it at once, including receipt images, reports, and your entries in
         the security audit log. Otherwise audit log entries are deleted after one year. Copies in
         database backups disappear as those backups expire.
@@ -203,7 +207,7 @@ const sections: LegalSection[] = [
         <p>You can, at any time:</p>
         <ul>
           <li>Access and review the data in your account.</li>
-          <li>Correct or update your transactions and profile.</li>
+          <li>Correct or update your transactions.</li>
           <li>Export your transactions as a CSV file.</li>
           <li>Delete individual records, or your whole account, from inside the app.</li>
         </ul>
@@ -219,7 +223,7 @@ const sections: LegalSection[] = [
         <ul>
           <li>Password hashing with BCrypt and JWT-based authentication.</li>
           <li>Transport encryption (HTTPS) in production.</li>
-          <li>Security response headers (including Content-Security-Policy and HSTS).</li>
+          <li>Security response headers, including a Content-Security-Policy.</li>
           <li>Input validation and file-type checks on uploads.</li>
           <li>Rate limiting on sensitive endpoints.</li>
           <li>Per-user data isolation, so each account only sees its own data.</li>
@@ -240,10 +244,10 @@ const sections: LegalSection[] = [
         <ul>
           <li>Cloud hosting for the application and database.</li>
           <li>A transactional email provider to deliver messages such as password resets.</li>
-          <li>An OCR service for receipt extraction, when configured (receipt images are sent to it).</li>
+          <li>An AI provider for receipt extraction, when turned on, as described under Receipt OCR Processing.</li>
           <li>
             An AI language model provider, when configured, to name unclear merchants and answer questions you ask
-            the assistant. Personal identifiers such as emails, phone numbers and card numbers are removed first.
+            the assistant. Identifiers we can detect, such as emails, phone numbers and card numbers, are removed first.
           </li>
         </ul>
         <p>
