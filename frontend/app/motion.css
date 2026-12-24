@@ -87,3 +87,9 @@
   .fx-draw { animation: none; }
   .fx-pop[data-state] { animation: none; }
 }
+
+/* No script, no observer: show everything at once. */
+@media (scripting: none) {
+  .fx-reveal { opacity: 1; transform: none; }
+  .fx-wipe > * { clip-path: none; }
+}
