@@ -7,8 +7,7 @@ public enum MlCapability {
     MERCHANT_EMBEDDINGS("merchant-embeddings"),
     RECURRING_SCORER("recurring-scorer"),
     FORECASTER("forecaster"),
-    OCR("ocr"),
-    NARRATIVE("narrative");
+    OCR("ocr");
 
     private final String id;
 

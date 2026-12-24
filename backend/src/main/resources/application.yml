@@ -156,10 +156,6 @@ application:
         shadow: ${ML_OCR_SHADOW:false}
         # preprocessing, Tesseract passes and an optional vision-model call; never inside a DB transaction
         timeout: ${ML_OCR_TIMEOUT:60s}
-      narrative:
-        enabled: ${ML_NARRATIVE_ENABLED:false}
-        shadow: ${ML_NARRATIVE_SHADOW:false}
-        timeout: ${ML_NARRATIVE_TIMEOUT:400ms}
   email:
     # Which EmailService implementation is active: gmail, brevo, or resend.
     # Business logic is provider-agnostic; swap here without code changes.
