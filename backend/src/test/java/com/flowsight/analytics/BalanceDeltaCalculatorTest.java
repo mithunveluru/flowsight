@@ -24,6 +24,32 @@ class BalanceDeltaCalculatorTest {
     }
 
     @Test
+    void shortMarkersInsideOtherWords_areNotBalanceRows() {
+        var result = calc.reconstruct(List.of(
+            row(1, "OPENING BALANCE",      "10000", 2),
+            row(2, "MOBILE RECHARGE",       "9700", 3),
+            row(3, "UPI/paytm@hdfcbank",    "9500", 4),
+            row(4, "JOB WORK CHARGES",      "9000", 5),
+            row(5, "C/F",                   "9000", 6)
+        ));
+        assertThat(result.getTransactions()).extracting(t -> t.getAmount().intValue())
+            .containsExactly(300, 200, 500);
+    }
+
+    @Test
+    void newestFirstFile_replaysEachDayFromTheBottom() {
+        // true order: 1000, spent 100, refunded 500
+        var result = calc.reconstruct(List.of(
+            row(5, "Rent",            "900", 2),
+            row(4, "Refund",         "1400", 3),
+            row(4, "Grocery",         "900", 4),
+            row(3, "Opening Balance", "1000", 5)
+        ));
+        assertThat(result.getTransactions()).extracting(t -> (t.isDebit() ? "-" : "+") + t.getAmount().intValue())
+            .containsExactly("-100", "+500", "-500");
+    }
+
+    @Test
     void emptyInput_returnsEmptyResult() {
         BalanceDeltaCalculator.Result result = calc.reconstruct(List.of());
         assertThat(result.getTransactions()).isEmpty();

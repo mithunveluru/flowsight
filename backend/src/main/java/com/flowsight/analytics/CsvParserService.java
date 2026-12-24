@@ -1,6 +1,7 @@
 package com.flowsight.analytics;
 
 import com.flowsight.entity.TransactionCategory;
+import com.flowsight.exception.FlowsightException;
 import lombok.Builder;
 import lombok.RequiredArgsConstructor;
 import lombok.Value;
@@ -8,12 +9,14 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -22,6 +25,8 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 // Parses CSV bank exports via header-driven column mapping (no per-bank branches).
 // Rows whose amount can't be resolved are reported as errors, never coerced to zero.
@@ -39,6 +44,10 @@ public class CsvParserService {
         DateTimeFormatter.ofPattern("dd MMM yyyy"),
         DateTimeFormatter.ofPattern("d MMM yyyy")
     );
+    private static final DateTimeFormatter MONTH_FIRST = DateTimeFormatter.ofPattern("M/d/yyyy");
+    private static final Pattern SLASH_DATE = Pattern.compile("(\\d{1,2})/(\\d{1,2})/\\d{4}");
+    // the amount column is DECIMAL(19,4)
+    private static final int MAX_WHOLE_DIGITS = 15;
 
     private final StatementFormatDetector statementFormatDetector;
     private final BalanceDeltaCalculator balanceDeltaCalculator;
@@ -52,6 +61,7 @@ public class CsvParserService {
              CSVParser parser = CSVFormat.DEFAULT
                  .builder()
                  .setHeader()
+                 .setAllowMissingColumnNames(true)
                  .setSkipHeaderRecord(true)
                  .setTrim(true)
                  .setIgnoreEmptyLines(true)
@@ -60,15 +70,22 @@ public class CsvParserService {
 
             StatementFormatDetector.DetectionResult detection =
                 statementFormatDetector.detect(parser.getHeaderNames());
+            List<CSVRecord> records = parser.getRecords();
+            boolean monthFirst = isMonthFirst(records, detection.getDateColumn());
 
             switch (detection.getFormat()) {
-                case BALANCE_ONLY    -> parseBalanceOnly(parser, detection, rows, errors);
-                case EXPLICIT_AMOUNT -> parseExplicitAmount(parser, detection, rows, errors);
+                case BALANCE_ONLY    -> parseBalanceOnly(records, detection, monthFirst, rows, errors);
+                case EXPLICIT_AMOUNT -> parseExplicitAmount(records, detection, monthFirst, rows, errors);
                 case UNKNOWN         -> errors.add(
                     "Unrecognized CSV header layout: " + parser.getHeaderNames()
                     + ". Expected one of date+description+amount, date+description+debit+credit, "
                     + "or date+description+balance.");
             }
+        } catch (IOException | UncheckedIOException | IllegalArgumentException e) {
+            log.warn("CSV import rejected: {}", e.getMessage());
+            throw new FlowsightException(
+                "This file is not valid CSV. Check for an unclosed quote or a broken header row.",
+                HttpStatus.BAD_REQUEST);
         }
 
         return new ParseResult(rows, errors);
@@ -83,15 +100,30 @@ public class CsvParserService {
         return reader;
     }
 
-    private void parseExplicitAmount(CSVParser parser,
+    // 03/04 is ambiguous on its own, so one order is chosen for the whole file: month first only when
+    // some date cannot be day first and none contradicts it.
+    private boolean isMonthFirst(List<CSVRecord> records, String dateColumn) {
+        boolean monthFirst = false;
+        for (CSVRecord record : records) {
+            String raw = get(record, dateColumn);
+            Matcher m = raw == null ? null : SLASH_DATE.matcher(raw);
+            if (m == null || !m.matches()) continue;
+            if (Integer.parseInt(m.group(1)) > 12) return false;
+            if (Integer.parseInt(m.group(2)) > 12) monthFirst = true;
+        }
+        return monthFirst;
+    }
+
+    private void parseExplicitAmount(List<CSVRecord> records,
                                      StatementFormatDetector.DetectionResult detection,
+                                     boolean monthFirst,
                                      List<CsvRow> rows,
                                      List<String> errors) {
         int rowNumber = 1;
-        for (CSVRecord record : parser) {
+        for (CSVRecord record : records) {
             rowNumber++;
             try {
-                CsvRow row = parseOneExplicitAmount(record, detection);
+                CsvRow row = parseOneExplicitAmount(record, detection, monthFirst);
                 rows.add(row);
             } catch (Exception e) {
                 String msg = "Row " + rowNumber + ": " + e.getMessage();
@@ -102,10 +134,11 @@ public class CsvParserService {
     }
 
     private CsvRow parseOneExplicitAmount(CSVRecord record,
-                                          StatementFormatDetector.DetectionResult d) {
+                                          StatementFormatDetector.DetectionResult d,
+                                          boolean monthFirst) {
         String dateStr = get(record, d.getDateColumn());
         if (dateStr == null) throw new IllegalArgumentException("Date is empty");
-        LocalDate date = parseDate(dateStr);
+        LocalDate date = parseDate(dateStr, monthFirst);
 
         String description = get(record, d.getDescriptionColumn());
         if (description == null) {
@@ -190,21 +223,27 @@ public class CsvParserService {
     private BigDecimal parseMoneyStrict(String raw, String columnName) {
         if (raw == null || raw.isBlank() || raw.equals("-")) return null;
         String cleaned = raw.replaceAll("[₹$€£,\\s]", "");
+        BigDecimal value;
         try {
-            return new BigDecimal(cleaned);
+            value = new BigDecimal(cleaned);
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException(
                 "invalid " + columnName + " value '" + raw + "'");
         }
+        if (value.precision() - value.scale() > MAX_WHOLE_DIGITS) {
+            throw new IllegalArgumentException(columnName + " value '" + raw + "' is too large");
+        }
+        return value;
     }
 
-    private void parseBalanceOnly(CSVParser parser,
+    private void parseBalanceOnly(List<CSVRecord> records,
                                   StatementFormatDetector.DetectionResult detection,
+                                  boolean monthFirst,
                                   List<CsvRow> rows,
                                   List<String> errors) {
         List<BalanceDeltaCalculator.BalanceRow> buffer = new ArrayList<>();
         int rowNumber = 1;
-        for (CSVRecord record : parser) {
+        for (CSVRecord record : records) {
             rowNumber++;
             String rawDate = get(record, detection.getDateColumn());
             String desc    = get(record, detection.getDescriptionColumn());
@@ -218,7 +257,7 @@ public class CsvParserService {
             LocalDate date;
             BigDecimal balance;
             try {
-                date = parseDate(rawDate);
+                date = parseDate(rawDate, monthFirst);
             } catch (Exception e) {
                 errors.add("Row " + rowNumber + ": " + e.getMessage());
                 continue;
@@ -263,8 +302,9 @@ public class CsvParserService {
             .orElse(null);
     }
 
-    private LocalDate parseDate(String raw) {
+    private LocalDate parseDate(String raw, boolean monthFirst) {
         if (raw == null || raw.isBlank()) throw new IllegalArgumentException("Date is empty");
+        if (monthFirst && SLASH_DATE.matcher(raw.trim()).matches()) return LocalDate.parse(raw.trim(), MONTH_FIRST);
         for (DateTimeFormatter fmt : DATE_FORMATS) {
             try {
                 return LocalDate.parse(raw.trim(), fmt);
@@ -278,7 +318,8 @@ public class CsvParserService {
         if (raw == null || raw.isBlank() || raw.equals("-")) return null;
         String cleaned = raw.replaceAll("[₹$€£,\\s]", "");
         try {
-            return new BigDecimal(cleaned);
+            BigDecimal value = new BigDecimal(cleaned);
+            return value.precision() - value.scale() > MAX_WHOLE_DIGITS ? null : value;
         } catch (NumberFormatException e) {
             return null;
         }

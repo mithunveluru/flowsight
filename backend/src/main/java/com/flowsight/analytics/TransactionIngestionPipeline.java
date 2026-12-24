@@ -22,7 +22,7 @@ public class TransactionIngestionPipeline {
     private static final BigDecimal FULL_CONFIDENCE = BigDecimal.ONE.setScale(4, RoundingMode.UNNECESSARY);
     // a category from the user's own rule: their earlier choice, but not reviewed for this row
     private static final BigDecimal RULE_CONFIDENCE = new BigDecimal("0.9500");
-    private static final int MERCHANT_RAW_LENGTH = 255;
+    private static final int MERCHANT_LENGTH = 255;
 
     private final NormalizationService normalization;
     private final CategorizationService categorization;
@@ -59,7 +59,7 @@ public class TransactionIngestionPipeline {
             .currency(request.getCurrency() != null ? request.getCurrency().toUpperCase() : "INR")
             .transactionDate(request.getTransactionDate())
             .description(normalizedDesc)
-            .merchant(merchant.name())
+            .merchant(truncate(merchant.name()))
             .merchantRaw(truncate(merchantRaw))
             .merchantResolvedBy(merchant.step().name())
             .category(category)
@@ -105,7 +105,7 @@ public class TransactionIngestionPipeline {
             .currency("INR")
             .transactionDate(row.getDate() != null ? row.getDate() : LocalDate.now())
             .description(normalizedDesc)
-            .merchant(merchant.name())
+            .merchant(truncate(merchant.name()))
             .merchantRaw(truncate(merchantRaw))
             .merchantResolvedBy(merchant.step().name())
             .category(category)
@@ -139,7 +139,7 @@ public class TransactionIngestionPipeline {
     private static String truncate(String s) {
         if (s == null) return null;
         String t = s.trim();
-        return t.length() <= MERCHANT_RAW_LENGTH ? t : t.substring(0, MERCHANT_RAW_LENGTH);
+        return t.length() <= MERCHANT_LENGTH ? t : t.substring(0, MERCHANT_LENGTH);
     }
 
     private static BigDecimal toDecimal(double d) {

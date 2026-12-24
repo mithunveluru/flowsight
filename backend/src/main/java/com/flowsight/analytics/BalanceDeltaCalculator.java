@@ -14,6 +14,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 // Reconstructs transaction amounts from a sequence of running balances. Stateless.
 @Service
@@ -32,13 +34,12 @@ public class BalanceDeltaCalculator {
     // suspicious-jump confidence
     private static final BigDecimal CONFIDENCE_SUSPICIOUS = new BigDecimal("0.5000");
 
-    private static final Set<String> OPENING_MARKERS = Set.of(
+    // whole words only: "ob" and "cb" also sit inside MOBILE, JOB and @hdfcbank
+    private static final Pattern BALANCE_MARKER = wholeWords(Set.of(
         "opening balance", "opening bal", "ob", "balance forward", "b/f", "brought forward",
-        "previous balance", "carry forward"
-    );
-    private static final Set<String> CLOSING_MARKERS = Set.of(
+        "previous balance", "carry forward",
         "closing balance", "closing bal", "cb", "c/f", "carried forward", "ending balance"
-    );
+    ));
 
     public Result reconstruct(List<BalanceRow> rawRows) {
         List<String> warnings = new ArrayList<>();
@@ -62,9 +63,12 @@ public class BalanceDeltaCalculator {
             }
             rows.add(r);
         }
-        rows.sort(Comparator
-            .comparing(BalanceRow::getDate)
-            .thenComparingInt(BalanceRow::getSourceRowNumber));
+        // newest-first exports list each day backwards too, so the row order flips with the dates
+        Comparator<BalanceRow> byRow = Comparator.comparingInt(BalanceRow::getSourceRowNumber);
+        boolean newestFirst = !rows.isEmpty()
+            && rows.get(0).getDate().isAfter(rows.get(rows.size() - 1).getDate());
+        rows.sort(Comparator.comparing(BalanceRow::getDate)
+            .thenComparing(newestFirst ? byRow.reversed() : byRow));
 
         // median delta for the suspicious-jump heuristic
         BigDecimal medianDelta = computeMedianAbsoluteDelta(rows);
@@ -72,10 +76,8 @@ public class BalanceDeltaCalculator {
         List<ReconstructedTransaction> txns = new ArrayList<>();
         BigDecimal previous = null;
         for (BalanceRow row : rows) {
-            String descLower = nullSafe(row.getDescription()).toLowerCase(Locale.ROOT);
-
             // opening/closing markers seed the anchor, emit nothing
-            if (matchesAny(descLower, OPENING_MARKERS) || matchesAny(descLower, CLOSING_MARKERS)) {
+            if (BALANCE_MARKER.matcher(nullSafe(row.getDescription())).find()) {
                 previous = row.getBalance();
                 continue;
             }
@@ -139,12 +141,10 @@ public class BalanceDeltaCalculator {
         return absDelta.compareTo(medianDelta.multiply(SUSPICIOUS_JUMP_MULTIPLIER)) > 0;
     }
 
-    private boolean matchesAny(String descLower, Set<String> markers) {
-        if (descLower == null || descLower.isBlank()) return false;
-        for (String m : markers) {
-            if (descLower.contains(m)) return true;
-        }
-        return false;
+    private static Pattern wholeWords(Set<String> markers) {
+        return Pattern.compile(markers.stream().map(Pattern::quote)
+            .collect(Collectors.joining("|", "(?<![\\p{L}\\p{N}])(?:", ")(?![\\p{L}\\p{N}])")),
+            Pattern.CASE_INSENSITIVE);
     }
 
     private String nullSafe(String s) { return s == null ? "" : s; }

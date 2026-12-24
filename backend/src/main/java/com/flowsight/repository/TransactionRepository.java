@@ -56,6 +56,20 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
 
     long countByUserId(UUID userId);
 
+    // Advisory lock, held until the transaction ends: one writer at a time for the given key.
+    @Query(value = "SELECT CAST(pg_advisory_xact_lock(hashtextextended(:key, 0)) AS text)", nativeQuery = true)
+    String lock(@Param("key") String key);
+
+    @Query("""
+        SELECT t FROM Transaction t
+        WHERE t.user.id = :userId AND t.transactionDate BETWEEN :from AND :to
+        """)
+    List<Transaction> findInRange(
+        @Param("userId") UUID userId,
+        @Param("from") LocalDate from,
+        @Param("to") LocalDate to
+    );
+
     Optional<Transaction> findTopByReceiptId(UUID receiptId);
 
     List<Transaction> findByReceiptIdIn(Collection<UUID> receiptIds);

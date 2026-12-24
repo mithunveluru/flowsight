@@ -24,8 +24,10 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -143,6 +145,9 @@ public class TransactionService {
             }
         }
 
+        transactionRepository.lock("csv-import:" + userId);
+        int duplicates = dropAlreadyImported(userId, toSave);
+
         ingestionPipeline.refineCategories(user, toSave);
         List<Transaction> saved = transactionRepository.saveAll(toSave);
 
@@ -158,21 +163,48 @@ public class TransactionService {
         }
 
         log.info(
-            "CSV import for user {}: {} imported, {} errors, range {}..{}, total {}",
-            userId, saved.size(), errors.size(), firstDate, lastDate, totalImported
+            "CSV import for user {}: {} imported, {} duplicates, {} errors, range {}..{}",
+            userId, saved.size(), duplicates, errors.size(), firstDate, lastDate
         );
         auditLogService.log(user, AuditLogService.ACTION_CSV_IMPORTED, "Transactions", null,
-            java.util.Map.of("imported", saved.size(), "skipped", errors.size()));
+            Map.of("imported", saved.size(), "duplicates", duplicates, "skipped", errors.size()));
 
         return BulkImportResult.builder()
             .totalRows(parsed.getRows().size() + parsed.getErrors().size())
             .imported(saved.size())
             .skipped(errors.size())
+            .duplicates(duplicates)
             .errors(errors)
             .firstTransactionDate(firstDate)
             .lastTransactionDate(lastDate)
             .totalAmountImported(totalImported)
             .build();
+    }
+
+    // Importing the same file, or an overlapping one, must not double the money. Counted rather than
+    // matched one to one, so two identical coffees on one day both survive a first import.
+    private int dropAlreadyImported(UUID userId, List<Transaction> incoming) {
+        if (incoming.isEmpty()) return 0;
+        LocalDate from = incoming.stream().map(Transaction::getTransactionDate).min(LocalDate::compareTo).orElseThrow();
+        LocalDate to   = incoming.stream().map(Transaction::getTransactionDate).max(LocalDate::compareTo).orElseThrow();
+
+        Map<RowKey, Integer> onRecord = new HashMap<>();
+        for (Transaction tx : transactionRepository.findInRange(userId, from, to)) {
+            onRecord.merge(RowKey.of(tx), 1, Integer::sum);
+        }
+        int before = incoming.size();
+        incoming.removeIf(tx -> {
+            Integer left = onRecord.computeIfPresent(RowKey.of(tx), (k, n) -> n - 1);
+            return left != null && left >= 0;
+        });
+        return before - incoming.size();
+    }
+
+    private record RowKey(LocalDate date, TransactionType type, BigDecimal amount, String description) {
+        static RowKey of(Transaction tx) {
+            String text = tx.getDescription() == null ? "" : tx.getDescription().trim().toLowerCase(Locale.ROOT);
+            return new RowKey(tx.getTransactionDate(), tx.getType(), tx.getAmount().stripTrailingZeros(), text);
+        }
     }
 
     // validate before parsing: non-empty, size cap, .csv extension, known content type

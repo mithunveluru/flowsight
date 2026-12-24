@@ -13,6 +13,8 @@ public class BulkImportResult {
     private int totalRows;
     private int imported;
     private int skipped;
+    // rows already on record from an earlier import, left out and not counted as skipped
+    private int duplicates;
     private List<String> errors;
 
     // Date range covered by successfully-imported transactions — helps the UI link to the right view.
