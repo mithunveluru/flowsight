@@ -82,9 +82,9 @@ test("changes since the last visit cover transactions, receipts, subscriptions, 
   });
   const changes = changesSince(baseline, {
     transactions: [
-      { createdAt: "2026-10-12T09:00:00Z", amount: 250, type: "DEBIT" },
-      { createdAt: "2026-10-12T10:00:00Z", amount: 92000, type: "CREDIT" },
-      { createdAt: "2026-10-01T10:00:00Z", amount: 99, type: "DEBIT" },
+      { createdAt: "2026-10-12T09:00:00Z", amount: 250, type: "DEBIT", currency: "INR" },
+      { createdAt: "2026-10-12T10:00:00Z", amount: 92000, type: "CREDIT", currency: "INR" },
+      { createdAt: "2026-10-01T10:00:00Z", amount: 99, type: "DEBIT", currency: "INR" },
     ],
     receipts: [{ transaction: { createdAt: "2026-10-11T08:00:00Z" } }, { transaction: null }],
     recurring: [{ id: "r1", merchant: "Spotify" }, { id: "r2", merchant: "Netflix" }],
@@ -160,4 +160,15 @@ test("checklist marks each step from real account state", () => {
   assert.deepEqual(done({ transactionCount: 0, uncategorized: 0, budgetCount: 0, goalCount: 0 }), []);
   assert.deepEqual(done({ transactionCount: 140, uncategorized: 2, budgetCount: 1, goalCount: 0 }), ["data", "budget"]);
   assert.deepEqual(done({ transactionCount: 140, uncategorized: 0, budgetCount: 1, goalCount: 2 }), ["data", "categorize", "budget", "goal"]);
+});
+
+test("spending since the last visit adds rupees only, but counts every new transaction", () => {
+  const at = Date.parse("2026-10-10T00:00:00Z");
+  const row = (amount, currency) => ({ createdAt: "2026-10-12T09:00:00Z", amount, type: "DEBIT", currency });
+  const [change] = changesSince(
+    { at, recurringIds: [], drainKeys: [], budgetLevels: {} },
+    { transactions: [row(250, "INR"), row(100, "USD")], receipts: [], recurring: [], leaks: [], budgets: [] },
+  );
+  assert.equal(change.label, "2 new transactions");
+  assert.match(change.detail, /₹250 spent/);
 });

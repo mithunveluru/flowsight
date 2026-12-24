@@ -264,7 +264,7 @@ function ScoreBand({ data }: { data: OverviewData }) {
             <Stat label="This week" value={spendText(data.week)} />
           </StaggerItem>
           <StaggerItem>
-            <Stat label="Entries this week" value={data.week ? String(data.week.transactionCount) : "Not loaded"} />
+            <Stat label="Entries this week" value={data.week ? String(data.week.transactionCount + (data.week.otherCurrencyCount ?? 0)) : "Not loaded"} />
           </StaggerItem>
         </StaggerContainer>
         {topCategory && (

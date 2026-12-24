@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { AlertTriangle, ArrowDown, ArrowLeft, ArrowUp, Loader2, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { LeftOutNote } from "@/features/analytics/left-out-note";
 import { reportsApi } from "@/features/reports/api";
 import type { MonthlyReport } from "@/features/reports/types";
 import { parseDate } from "@/features/query-core";
@@ -123,6 +124,7 @@ export default function MonthlyReportPage() {
             />
             <Stat label="Transactions"  value={String(report.transactionCount)} />
           </div>
+          <LeftOutNote count={report.otherCurrencyCount} className="mt-sp-sm text-xs text-ink-meta" />
         </section>
 
         {report.alerts.length > 0 && (

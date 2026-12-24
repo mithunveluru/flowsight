@@ -14,6 +14,7 @@ import { EvidenceDrawer, EvidenceTrigger } from "@/components/ui/evidence-drawer
 import { ImpactFigure, SignalCard } from "@/components/ui/signals";
 import { useAnnounce } from "@/components/ui/announcer";
 import { useActivityBounds, useOverview, useTrend } from "@/features/analytics/hooks";
+import { LeftOutNote } from "@/features/analytics/left-out-note";
 import { useBudgetSummary } from "@/features/budgets/hooks";
 import { useGoals } from "@/features/goals/hooks";
 import { useLeaks } from "@/features/leaks/hooks";
@@ -355,7 +356,7 @@ export function ThisMonth({ earliest }: { earliest: string | null | undefined })
     body = <LoadingState variant="card" rows={3} label="Loading this month" />;
   } else if (overview.isError) {
     body = <ErrorState compact title="This month didn't load" error={overview.error} onRetry={overview.refetch} />;
-  } else if (overview.data.transactionCount === 0) {
+  } else if (overview.data.transactionCount === 0 && !overview.data.otherCurrencyCount) {
     body = (
       <EmptyState
         as="h3"
@@ -383,7 +384,7 @@ export function ThisMonth({ earliest }: { earliest: string | null | undefined })
                   title="Net cashflow this month"
                   value={`${net < 0 ? "−" : ""}${formatRupees(Math.abs(net))}`}
                   evidence={{
-                    method: "Money in minus money out for every transaction dated this month.",
+                    method: "Money in minus money out for every rupee transaction dated this month.",
                     inputs: [
                       { label: "Money in", value: formatRupees(o.totalIncome) },
                       { label: "Money out", value: formatRupees(o.totalSpend) },
@@ -428,6 +429,7 @@ export function ThisMonth({ earliest }: { earliest: string | null | undefined })
             </div>
           </dl>
         </div>
+        <LeftOutNote count={o.otherCurrencyCount} />
         <ChartFrame
           title="Spending by month"
           description={typical ? "Dashed line: typical month" : undefined}

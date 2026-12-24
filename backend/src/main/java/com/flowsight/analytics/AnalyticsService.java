@@ -69,7 +69,8 @@ public class AnalyticsService {
     public AnalyticsOverviewResponse getOverview(UUID userId, LocalDate from, LocalDate to) {
         BigDecimal totalSpend  = coalesce(transactionRepository.sumByTypeAndDateRange(userId, TransactionType.DEBIT,  from, to));
         BigDecimal totalIncome = coalesce(transactionRepository.sumByTypeAndDateRange(userId, TransactionType.CREDIT, from, to));
-        int txCount = (int) transactionRepository.countByUserIdAndDateRange(userId, from, to);
+        int otherCurrencies = (int) transactionRepository.countOtherCurrencies(userId, from, to);
+        int txCount = (int) transactionRepository.countByUserIdAndDateRange(userId, from, to) - otherCurrencies;
 
         List<CategoryBreakdownItem> breakdown = buildCategoryBreakdown(userId, from, to, totalSpend);
         List<MerchantSummary>       merchants = buildTopMerchants(userId, from, to);
@@ -82,6 +83,7 @@ public class AnalyticsService {
             .totalIncome(totalIncome)
             .netCashflow(totalIncome.subtract(totalSpend))
             .transactionCount(txCount)
+            .otherCurrencyCount(otherCurrencies)
             .categoryBreakdown(breakdown)
             .topMerchants(merchants)
             .alerts(alerts)

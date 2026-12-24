@@ -259,7 +259,7 @@ These are captures of the running app with its built-in sample data. To retake t
 
 ## Known limits
 
-- Totals add amounts as they are, without converting currencies. Keep one currency per account for accurate totals.
+- Totals, budgets, forecasts and subscriptions count rupee transactions only. Other currencies are kept and exported, and the overview and reports say how many were left out.
 - Accuracy on real Indian bank statements has not been measured.
 - Receipt images live on the API's own disk, so run a single API instance.
 

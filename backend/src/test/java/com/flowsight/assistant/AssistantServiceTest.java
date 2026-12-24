@@ -206,4 +206,14 @@ class AssistantServiceTest {
             .containsKey("questionLength");
         assertThat(meta.getValue().toString()).doesNotContain("food");
     }
+
+    @Test
+    void summarySaysHowManyTransactionsARupeeTotalLeavesOut() {
+        when(analytics.getOverview(eq(user.getId()), any(), any())).thenReturn(AnalyticsOverviewResponse.builder()
+            .totalSpend(new BigDecimal("500")).totalIncome(BigDecimal.ZERO).netCashflow(new BigDecimal("-500"))
+            .transactionCount(3).otherCurrencyCount(2)
+            .categoryBreakdown(List.of()).topMerchants(List.of()).alerts(List.of()).build());
+        AssistantAnswer a = service(new StubChatProvider(false)).ask(user, "How much did I spend this month?");
+        assertThat(a.answer()).contains("across 3 transactions. 2 transactions in other currencies are not included.");
+    }
 }

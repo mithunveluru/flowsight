@@ -229,6 +229,17 @@ public class PdfGenerationService {
         t.addCell(statCell("NET CASHFLOW", formatINR(current.getNetCashflow().doubleValue())));
         t.addCell(statCell("TRANSACTIONS", String.valueOf(current.getTransactionCount())));
 
+        int left = current.getOtherCurrencyCount();
+        if (left > 0) {
+            PdfPCell note = new PdfPCell(new Phrase(
+                "Totals are in rupees. " + left + (left == 1 ? " transaction" : " transactions")
+                    + " in other currencies not included.", CAPTION_FONT));
+            note.setColspan(4);
+            note.setBorder(0);
+            note.setPaddingTop(6);
+            t.addCell(note);
+        }
+
         doc.add(t);
     }
 

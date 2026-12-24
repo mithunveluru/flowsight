@@ -121,7 +121,7 @@ export interface Change {
 export function changesSince(
   baseline: Snapshot,
   data: {
-    transactions: Pick<Transaction, "createdAt" | "amount" | "type">[];
+    transactions: Pick<Transaction, "createdAt" | "amount" | "type" | "currency">[];
     // true when `transactions` is a capped page and every row was new
     transactionsCapped?: boolean;
     receipts: Pick<Receipt, "transaction">[];
@@ -135,7 +135,7 @@ export function changesSince(
 
   const fresh = data.transactions.filter((t) => after(t.createdAt));
   if (fresh.length > 0) {
-    const spent = fresh.filter((t) => t.type === "DEBIT").reduce((s, t) => s + Number(t.amount), 0);
+    const spent = fresh.filter((t) => t.type === "DEBIT" && t.currency === "INR").reduce((s, t) => s + Number(t.amount), 0);
     const capped = data.transactionsCapped && fresh.length === data.transactions.length;
     changes.push({
       id: "transactions",

@@ -39,6 +39,7 @@ public class ForecastService {
     public MonthlyHistory history(UUID userId, LocalDate today) {
         LocalDate from = today.withDayOfMonth(1).minusMonths(MonthlyHistory.MAX_MONTHS);
         List<MonthlyHistory.Txn> rows = transactions.findForExport(userId, null, from, today).stream()
+            .filter(Transaction::countsInTotals)
             .filter(t -> t.getAmount() != null && t.getTransactionDate() != null && t.getType() != null)
             .map(ForecastService::txn)
             .toList();

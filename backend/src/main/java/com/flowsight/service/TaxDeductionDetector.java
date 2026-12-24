@@ -68,9 +68,9 @@ public class TaxDeductionDetector {
         List<Transaction> txns = transactionRepository.findForExport(
             userId, null, periodStart, effectiveEnd);
 
-        // only DEBIT transactions are deductible
+        // only DEBIT transactions are deductible, and the totals are in rupees
         List<Transaction> debits = txns.stream()
-            .filter(t -> t.getType() == TransactionType.DEBIT)
+            .filter(t -> t.getType() == TransactionType.DEBIT && t.countsInTotals())
             .collect(Collectors.toList());
 
         TaxSection section80C = buildSection(debits, "80C", "Tax-saving investments",

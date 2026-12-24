@@ -20,6 +20,8 @@ public class MonthlyReportResponse {
     private BigDecimal totalIncome;
     private BigDecimal netCashflow;
     private int        transactionCount;
+    // transactions not in rupees, left out of every figure here
+    private int        otherCurrencyCount;
     private List<CategoryBreakdownItem> categoryBreakdown;
     private List<MerchantSummary>       topMerchants;
     private List<SpendAlert>            alerts;

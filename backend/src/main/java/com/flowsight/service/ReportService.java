@@ -40,6 +40,7 @@ public class ReportService {
             .totalIncome(overview.getTotalIncome())
             .netCashflow(overview.getNetCashflow())
             .transactionCount(overview.getTransactionCount())
+            .otherCurrencyCount(overview.getOtherCurrencyCount())
             .categoryBreakdown(overview.getCategoryBreakdown())
             .topMerchants(overview.getTopMerchants())
             .alerts(overview.getAlerts())

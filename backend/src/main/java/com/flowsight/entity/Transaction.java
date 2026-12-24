@@ -40,6 +40,11 @@ public class Transaction {
     @Builder.Default
     private String currency = "INR";
 
+    /** Totals add rupees only; the SQL totals in TransactionRepository apply the same rule. */
+    public boolean countsInTotals() {
+        return "INR".equals(currency);
+    }
+
     @Column(name = "transaction_date", nullable = false)
     private LocalDate transactionDate;
 

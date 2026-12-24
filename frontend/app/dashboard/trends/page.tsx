@@ -11,6 +11,7 @@ import { forecastEvidence } from "@/features/insights/evidence";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { TabPanel, Tabs } from "@/components/ui/tabs";
 import { analyticsApi } from "@/features/analytics/api";
+import { LeftOutNote } from "@/features/analytics/left-out-note";
 import { monthToDate, parseDate, wholeMonth } from "@/features/query-core";
 import type {
   ActivityBounds,
@@ -87,7 +88,7 @@ export default function AnalyticsPage() {
     if (hasCustomRange) router.replace("/dashboard/trends");
   };
 
-  const isEmpty = !loading && !error && overview && overview.transactionCount === 0;
+  const isEmpty = !loading && !error && overview && overview.transactionCount === 0 && !overview.otherCurrencyCount;
 
   // empty view but data in other months: offer a jump to the latest active month
   const dataElsewhere =
@@ -120,7 +121,10 @@ export default function AnalyticsPage() {
     />
   ) : (
     <div className="space-y-sp-max">
-      <SummaryCards overview={overview} loading={loading} />
+      <div className="space-y-sp-sm">
+        <SummaryCards overview={overview} loading={loading} />
+        {!loading && <LeftOutNote count={overview?.otherCurrencyCount} />}
+      </div>
 
       {overview && overview.alerts.length > 0 && (
         <Reveal>

@@ -43,6 +43,7 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
         SELECT COALESCE(SUM(t.amount), 0)
         FROM Transaction t
         WHERE t.user.id = :userId
+          AND t.currency = 'INR'
           AND t.type     = :type
           AND t.transactionDate >= :from
           AND t.transactionDate <= :to
@@ -108,11 +109,27 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
         @Param("to") LocalDate to
     );
 
+    // Totals add rupees only, because there is no exchange rate to convert the rest. This counts what they leave out.
+    @Query("""
+        SELECT COUNT(t)
+        FROM Transaction t
+        WHERE t.user.id = :userId
+          AND t.currency <> 'INR'
+          AND t.transactionDate >= :from
+          AND t.transactionDate <= :to
+        """)
+    long countOtherCurrencies(
+        @Param("userId") UUID userId,
+        @Param("from") LocalDate from,
+        @Param("to") LocalDate to
+    );
+
     // Returns [TransactionCategory, BigDecimal sum, Long count] per category.
     @Query("""
         SELECT t.category, SUM(t.amount), COUNT(t)
         FROM Transaction t
         WHERE t.user.id = :userId
+          AND t.currency = 'INR'
           AND t.type     = :type
           AND t.transactionDate >= :from
           AND t.transactionDate <= :to
@@ -135,6 +152,7 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
             COALESCE(SUM(CASE WHEN type = 'CREDIT' THEN amount ELSE 0 END), 0) AS income
         FROM transactions
         WHERE user_id = :userId
+          AND currency = 'INR'
           AND transaction_date >= :from
           AND transaction_date <= :to
         GROUP BY DATE_TRUNC('month', transaction_date)
@@ -168,6 +186,7 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
     @Query("""
         SELECT t FROM Transaction t
         WHERE t.user.id = :userId
+          AND t.currency = 'INR'
           AND t.type = com.flowsight.entity.TransactionType.DEBIT
           AND t.transactionDate >= :from
           AND t.merchant IS NOT NULL
@@ -185,6 +204,7 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
                COUNT(*)    AS cnt
         FROM transactions
         WHERE user_id = :userId
+          AND currency = 'INR'
           AND type = 'DEBIT'
           AND merchant IS NOT NULL
           AND merchant <> ''

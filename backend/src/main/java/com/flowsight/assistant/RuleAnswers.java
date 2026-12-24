@@ -25,7 +25,7 @@ final class RuleAnswers {
             case SPENDING_SUMMARY -> String.format(Locale.ENGLISH,
                 "From %s to %s you spent %s and received %s across %s transactions.",
                 date(f.get("from")), date(f.get("to")), money(f.get("total_spend")), money(f.get("total_income")),
-                f.get("transaction_count"));
+                f.get("transaction_count")) + leftOut(count(f, "other_currency_transactions_not_included"));
             case SPENDING_BY_CATEGORY -> intent.category() != null
                 ? String.format(Locale.ENGLISH, "You spent %s on %s %s, %s%% of your spending.",
                     money(f.get("category_spend")), f.get("category"), range, plain(f.get("category_share_percent")))
@@ -73,6 +73,12 @@ final class RuleAnswers {
                 f.get(p + "name"), money(f.get(p + "saved")), money(f.get(p + "target")), date(f.get(p + "target_date"))));
         }
         return String.join("; ", parts) + ".";
+    }
+
+    private static String leftOut(long n) {
+        if (n == 0) return "";
+        return n == 1 ? " 1 transaction in another currency is not included."
+            : " " + n + " transactions in other currencies are not included.";
     }
 
     private static long count(FactSet f, String key) {

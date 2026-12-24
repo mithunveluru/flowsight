@@ -64,7 +64,8 @@ public class BehavioralAnalysisService {
     public BehavioralProfile analyze(UUID userId) {
         LocalDate today = LocalDate.now();
         List<Transaction> txns = transactionRepository.findForExport(
-            userId, null, today.minusMonths(LOOKBACK_MONTHS), today);
+            userId, null, today.minusMonths(LOOKBACK_MONTHS), today)
+            .stream().filter(Transaction::countsInTotals).toList();
         LocalDate earliest = transactionRepository.findEarliestTransactionDate(userId).orElse(null);
         return profile(txns, earliest, today);
     }

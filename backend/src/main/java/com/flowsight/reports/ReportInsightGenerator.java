@@ -85,8 +85,8 @@ public class ReportInsightGenerator {
         String opening;
         if (current.getTransactionCount() == 0) {
             opening = String.format(
-                "Over %s, no transactions were recorded against your account.",
-                d.getPeriodLabel());
+                "Over %s, no %stransactions were recorded against your account.",
+                d.getPeriodLabel(), current.getOtherCurrencyCount() > 0 ? "rupee " : "");
         } else {
             opening = String.format(
                 "Across %s you recorded %d transactions, totaling ₹%,.0f in spend against ₹%,.0f in income.",

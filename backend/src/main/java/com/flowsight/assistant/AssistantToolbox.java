@@ -98,6 +98,7 @@ public class AssistantToolbox {
             .amount("total_income", o.getTotalIncome())
             .amount("net_cashflow", o.getNetCashflow())
             .count("transaction_count", o.getTransactionCount());
+        if (o.getOtherCurrencyCount() > 0) f.count("other_currency_transactions_not_included", o.getOtherCurrencyCount());
         return new ToolResult(id, SPENDING_SUMMARY, "Spending summary", f);
     }
 

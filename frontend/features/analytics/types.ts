@@ -67,6 +67,8 @@ export interface AnalyticsOverview {
   totalIncome: number;
   netCashflow: number;
   transactionCount: number;
+  // transactions not in rupees, left out of every figure here
+  otherCurrencyCount?: number;
   categoryBreakdown: CategoryBreakdownItem[];
   topMerchants: MerchantSummary[];
   alerts: SpendAlert[];
