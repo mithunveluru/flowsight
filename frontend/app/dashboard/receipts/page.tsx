@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, ChevronLeft, ChevronRight, Clock, FileImage, Loader2, Plus, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,7 @@ import { CategoryPill } from "@/components/ui/category-pill";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
 import { useAnnounce } from "@/components/ui/announcer";
+import { toast } from "@/components/ui/toast-store";
 import { RECENT_RECEIPTS_SIZE, useDeleteReceipt, useReceipts } from "@/features/receipts/hooks";
 import { receiptStage, sortInbox, type ReceiptStage } from "@/features/receipts/review-logic";
 import type { Receipt } from "@/features/receipts/types";
@@ -32,13 +33,20 @@ export default function ReceiptInboxPage() {
   const rows = useMemo(() => sortInbox(data?.content ?? []), [data]);
   const drafts = rows.filter((r) => receiptStage(r) === "draft").length;
 
+  // the last receipt of a later page was deleted: step back to a page that has some
+  const emptyLaterPage = page > 0 && data?.content.length === 0;
+  const lastPage = Math.max(0, (data?.totalPages ?? 1) - 1);
+  useEffect(() => {
+    if (emptyLaterPage) setPage(lastPage);
+  }, [emptyLaterPage, lastPage]);
+
   const handleDelete = async (id: string) => {
     setDeletingId(id);
     try {
       await remove.mutateAsync(id);
       announce("Receipt deleted.");
     } catch {
-      announce("Could not delete that receipt.", "assertive");
+      toast({ title: "Receipt not deleted", description: "Try again in a moment.", tone: "error" });
     } finally {
       setDeletingId(null);
     }
@@ -59,12 +67,13 @@ export default function ReceiptInboxPage() {
         }
       />
 
-      {isPending ? (
+      {isPending || emptyLaterPage ? (
         <LoadingState variant="table" rows={6} label="Loading receipts" />
       ) : error ? (
         <ErrorState title="Receipts did not load" error={error} onRetry={() => refetch()} />
       ) : rows.length === 0 ? (
         <EmptyState
+          as="h2"
           icon={<FileImage />}
           title="No receipts yet"
           description="Scan one to capture the merchant, amount and date in seconds."

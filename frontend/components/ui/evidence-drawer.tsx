@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { Info } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { parseDate } from "@/features/query-core";
 import { SourceTag, type SignalSource } from "./signals";
 import { ConfidenceChip, type ConfidenceLevel, type ConfidenceThresholds } from "./confidence-chip";
 import {
@@ -40,7 +41,7 @@ export interface Evidence {
 const DATE_FORMAT: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" };
 
 function formatDate(value: string | Date): string {
-  const d = typeof value === "string" ? new Date(value) : value;
+  const d = typeof value === "string" ? parseDate(value) : value;
   return Number.isNaN(d.getTime()) ? String(value) : d.toLocaleDateString("en-IN", DATE_FORMAT);
 }
 

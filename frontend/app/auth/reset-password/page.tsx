@@ -15,8 +15,8 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { authApi } from "@/features/auth/api";
 import { ApiError } from "@/lib/api";
 import { FadeIn } from "@/components/motion/css-motion";
@@ -106,22 +106,17 @@ function ResetPasswordForm() {
 
         <form method="post" onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
           {errors.root && (
-            <div className="rounded-md bg-warning-soft px-3.5 py-2.5 text-sm text-warning">
+            <div role="alert" className="rounded-md bg-warning-soft px-3.5 py-2.5 text-sm text-warning">
               {errors.root.message}
             </div>
           )}
 
-          <div className="space-y-1.5">
-            <Label htmlFor="password">
-              New password
-            </Label>
+          <Field id="password" label="New password" error={errors.password?.message}>
             <div className="relative">
               <Input
-                id="password"
                 type={showPassword ? "text" : "password"}
                 autoComplete="new-password"
                 placeholder="At least 8 characters"
-                aria-invalid={!!errors.password}
                 className="pr-10"
                 {...register("password")}
               />
@@ -150,27 +145,16 @@ function ResetPasswordForm() {
                 <p className="text-xs text-ink-meta">{strength.label}</p>
               </div>
             )}
-            {errors.password && (
-              <p className="text-xs text-warning">{errors.password.message}</p>
-            )}
-          </div>
+          </Field>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="confirm">
-              Confirm new password
-            </Label>
+          <Field id="confirm" label="Confirm new password" error={errors.confirm?.message}>
             <Input
-              id="confirm"
               type={showPassword ? "text" : "password"}
               autoComplete="new-password"
               placeholder="Re-enter the password"
-              aria-invalid={!!errors.confirm}
               {...register("confirm")}
             />
-            {errors.confirm && (
-              <p className="text-xs text-warning">{errors.confirm.message}</p>
-            )}
-          </div>
+          </Field>
 
           <Button type="submit" className="group w-full" disabled={isSubmitting}>
             {isSubmitting ? (

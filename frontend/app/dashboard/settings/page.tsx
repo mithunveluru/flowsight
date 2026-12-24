@@ -1,6 +1,7 @@
 "use client";
 
 import { TitleRow } from "@/components/layout/title-row";
+import { useSignOut } from "@/components/layout/use-sign-out";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -24,6 +25,7 @@ import { Field as LabelledField } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ErrorState } from "@/components/ui/states";
 import { ThemeToggle } from "@/components/ui/theme";
+import { toast } from "@/components/ui/toast-store";
 import { Reveal } from "@/components/motion/css-motion";
 import { Surface } from "@/components/insight/page-kit";
 import { ProgressBar } from "@/components/insight/progress";
@@ -34,7 +36,6 @@ import type {
   AuditLogPage,
 } from "@/features/account/types";
 import { useAuthStore } from "@/store/auth";
-import { authApi } from "@/features/auth/api";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -69,10 +70,10 @@ const ACTION_LABELS: Record<string, string> = {
 export default function SettingsPage() {
   const router = useRouter();
   const clearAuth = useAuthStore((s) => s.clearAuth);
+  const signOut = useSignOut();
 
   const [account, setAccount] = useState<Account | null>(null);
   const [auditLog, setAuditLog] = useState<AuditLogPage | null>(null);
-  const [auditPage, setAuditPage] = useState(0);
   const [failed, setFailed] = useState(false);
 
   const load = useCallback(() => {
@@ -83,18 +84,10 @@ export default function SettingsPage() {
   }, []);
   useEffect(load, [load]);
 
-  useEffect(() => {
-    if (auditPage === 0) return;
-    accountApi.getAuditLog(auditPage).then(setAuditLog).catch(() => {});
-  }, [auditPage]);
-
-  const handleSignOut = () => {
-    // revoke the refresh token server-side; local logout proceeds regardless
-    const refreshToken = useAuthStore.getState().refreshToken;
-    if (refreshToken) void authApi.logout(refreshToken).catch(() => {});
-    clearAuth();
-    router.replace("/auth/login");
-  };
+  const showAuditPage = (page: number) =>
+    accountApi.getAuditLog(page)
+      .then(setAuditLog)
+      .catch(() => toast({ title: "That page did not load", description: "Try again in a moment.", tone: "error" }));
 
   return (
     <div className="space-y-sp-max">
@@ -111,12 +104,11 @@ export default function SettingsPage() {
         <LoadingSkeleton />
       ) : (
         <>
-          <ProfileCard account={account} onSignOut={handleSignOut} />
+          <ProfileCard account={account} onSignOut={signOut} />
           <ReceiptQuotaCard account={account} />
           <AuditLogCard
             log={auditLog}
-            currentPage={auditPage}
-            onPageChange={setAuditPage}
+            onPageChange={showAuditPage}
           />
           <DeleteAccountCard onDeleted={() => { clearAuth(); router.replace("/"); }} />
         </>
@@ -270,10 +262,9 @@ function ReceiptQuotaCard({ account }: { account: Account }) {
 }
 
 function AuditLogCard({
-  log, currentPage, onPageChange,
+  log, onPageChange,
 }: {
   log: AuditLogPage | null;
-  currentPage: number;
   onPageChange: (p: number) => void;
 }) {
   if (!log) return null;
@@ -308,17 +299,17 @@ function AuditLogCard({
       {log.totalPages > 1 && (
         <div className="mt-sp-wide flex items-center justify-between">
           <p className="text-xs text-ink-meta">
-            Page {currentPage + 1} of {log.totalPages}
+            Page {log.number + 1} of {log.totalPages}
           </p>
           <div className="flex items-center gap-sp-xs">
             <Button variant="outline" size="icon-sm" className="coarse:h-11 coarse:w-11" disabled={log.first}
               aria-label="Previous page"
-              onClick={() => onPageChange(Math.max(0, currentPage - 1))}>
+              onClick={() => onPageChange(log.number - 1)}>
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </Button>
             <Button variant="outline" size="icon-sm" className="coarse:h-11 coarse:w-11" disabled={log.last}
               aria-label="Next page"
-              onClick={() => onPageChange(currentPage + 1)}>
+              onClick={() => onPageChange(log.number + 1)}>
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </Button>
           </div>

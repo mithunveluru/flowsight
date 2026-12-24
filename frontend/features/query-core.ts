@@ -41,6 +41,18 @@ export function isoDate(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
-export function monthToDate(now: Date): { from: string; to: string } {
-  return { from: isoDate(new Date(now.getFullYear(), now.getMonth(), 1)), to: isoDate(now) };
+// A date-only string names a calendar day, so it is read as local midnight. new Date("2026-10-16")
+// is UTC midnight, which shows as the 15th west of Greenwich. Timestamps are parsed as usual.
+export function parseDate(iso: string): Date {
+  return new Date(/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso}T00:00:00` : iso);
+}
+
+// From the first of the month, `monthsBack` months earlier, to today.
+export function monthToDate(now: Date, monthsBack = 0): { from: string; to: string } {
+  return { from: isoDate(new Date(now.getFullYear(), now.getMonth() - monthsBack, 1)), to: isoDate(now) };
+}
+
+// First to last day of a month; monthIndex is 0-based and may run past either end of the year.
+export function wholeMonth(year: number, monthIndex: number): { from: string; to: string } {
+  return { from: isoDate(new Date(year, monthIndex, 1)), to: isoDate(new Date(year, monthIndex + 1, 0)) };
 }

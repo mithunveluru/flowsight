@@ -1,4 +1,4 @@
-import { api, ApiError } from "@/lib/api";
+import { api } from "@/lib/api";
 import type {
   GenerateReportRequest,
   MonthlyReport,
@@ -7,51 +7,25 @@ import type {
   TaxSummary,
 } from "./types";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
-
-function getStoredToken(): string | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = localStorage.getItem("flowsight-auth");
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as { state?: { token?: string } };
-    return parsed.state?.token ?? null;
-  } catch {
-    return null;
-  }
+// Saves a protected file, under the server's suggested name when it sends one.
+async function saveFile(path: string, fallbackName: string): Promise<void> {
+  const { blob, filename } = await api.download(path);
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename ?? fallbackName;
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+  URL.revokeObjectURL(url);
 }
 
 export const reportsApi = {
   // triggers a browser download of the transactions CSV
-  downloadCsv: async (from: string, to: string, category?: string): Promise<void> => {
+  downloadCsv: (from: string, to: string, category?: string): Promise<void> => {
     const params = new URLSearchParams({ from, to });
     if (category) params.set("category", category);
-
-    const token = getStoredToken();
-    const res = await fetch(
-      `${API_BASE}/api/v1/reports/transactions.csv?${params.toString()}`,
-      { headers: token ? { Authorization: `Bearer ${token}` } : {} }
-    );
-
-    if (!res.ok) {
-      throw new ApiError("CSV download failed", res.status);
-    }
-
-    const blob = await res.blob();
-    const url  = URL.createObjectURL(blob);
-
-    // Use the server's suggested filename when available
-    const disposition = res.headers.get("Content-Disposition") ?? "";
-    const match = disposition.match(/filename="?([^"]+)"?/);
-    const filename = match?.[1] ?? `flowsight-transactions-${from}-${to}.csv`;
-
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = filename;
-    document.body.appendChild(anchor);
-    anchor.click();
-    document.body.removeChild(anchor);
-    URL.revokeObjectURL(url);
+    return saveFile(`/api/v1/reports/transactions.csv?${params.toString()}`, `flowsight-transactions-${from}-${to}.csv`);
   },
 
   getMonthlyReport: (from: string, to: string) =>
@@ -62,7 +36,6 @@ export const reportsApi = {
 
   getTaxSummary: () =>
     api.get<TaxSummary>("/api/v1/reports/tax-summary", { auth: true }),
-
 
   createIntelligenceReport: (req: GenerateReportRequest) =>
     api.post<ReportJob>("/api/v1/intelligence-reports", req, { auth: true }),
@@ -80,26 +53,6 @@ export const reportsApi = {
     api.delete<void>(`/api/v1/intelligence-reports/${id}`, { auth: true }),
 
   // streams the generated PDF and triggers a browser download
-  downloadIntelligenceReport: async (id: string, suggestedFilename: string): Promise<void> => {
-    const token = getStoredToken();
-    const res = await fetch(
-      `${API_BASE}/api/v1/intelligence-reports/${id}/download`,
-      { headers: token ? { Authorization: `Bearer ${token}` } : {} }
-    );
-    if (!res.ok) {
-      throw new ApiError("Report download failed", res.status);
-    }
-    const blob = await res.blob();
-    const url  = URL.createObjectURL(blob);
-    const disposition = res.headers.get("Content-Disposition") ?? "";
-    const match = disposition.match(/filename="?([^"]+)"?/);
-    const filename = match?.[1] ?? suggestedFilename;
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = filename;
-    document.body.appendChild(anchor);
-    anchor.click();
-    document.body.removeChild(anchor);
-    URL.revokeObjectURL(url);
-  },
+  downloadIntelligenceReport: (id: string, suggestedFilename: string): Promise<void> =>
+    saveFile(`/api/v1/intelligence-reports/${id}/download`, suggestedFilename),
 };

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { CheckCircle2, HelpCircle, RefreshCw, Repeat, Sparkles, Trash2, TrendingDown } from "lucide-react";
 import { useRecurring, useRecurringAction, useRescanRecurring } from "@/features/recurring/hooks";
 import { recurringEvidence } from "@/features/insights/evidence";
+import { parseDate } from "@/features/query-core";
 import { useAnnounce } from "@/components/ui/announcer";
 import { ConfidenceChip } from "@/components/ui/confidence-chip";
 import { EvidenceDrawer, EvidenceTrigger } from "@/components/ui/evidence-drawer";
@@ -22,7 +23,7 @@ import { Alert, Stat, Surface } from "@/components/insight/page-kit";
 import { cn } from "@/lib/utils";
 
 const fmtShort = (iso: string) =>
-  new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+  parseDate(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 
 function formatINR(v: number) {
   return `₹${Number(v).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
@@ -102,6 +103,7 @@ export default function RecurringPage() {
         <LoadingState variant="table" rows={3} label="Loading subscriptions" />
       ) : patterns.length === 0 ? (
         <EmptyState
+          as="h2"
           icon={<Repeat />}
           title="No subscriptions found yet"
           description="Once we see the same charge a couple of times, it will show up here automatically."
@@ -300,7 +302,7 @@ function PatternRow({
       </td>
       <td className="whitespace-nowrap text-xs text-ink-meta">
         {pattern.nextExpectedDate
-          ? new Date(pattern.nextExpectedDate).toLocaleDateString("en-IN", {
+          ? parseDate(pattern.nextExpectedDate).toLocaleDateString("en-IN", {
               day: "numeric", month: "short", year: "numeric",
             })
           : "—"}

@@ -89,5 +89,3 @@ export function Alert({ children, className }: { children: React.ReactNode; clas
     </p>
   );
 }
-
-export const rupeeFull = (v: number) => `₹${Math.round(Number(v)).toLocaleString("en-IN")}`;

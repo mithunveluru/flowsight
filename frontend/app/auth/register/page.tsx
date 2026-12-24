@@ -8,8 +8,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { authApi } from "@/features/auth/api";
 import { useAuthStore } from "@/store/auth";
 import { ApiError } from "@/lib/api";
@@ -87,29 +87,25 @@ export default function RegisterPage() {
 
         <form method="post" onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
           {errors.root && (
-            <div className="rounded-md bg-warning-soft px-3.5 py-2.5 text-sm text-warning">
+            <div role="alert" className="rounded-md bg-warning-soft px-3.5 py-2.5 text-sm text-warning">
               {errors.root.message}
             </div>
           )}
 
           <Field id="fullName" label="Full name" error={errors.fullName?.message}>
             <Input
-              id="fullName"
               type="text"
               autoComplete="name"
               placeholder="Jane Smith"
-              aria-invalid={!!errors.fullName}
               {...register("fullName")}
             />
           </Field>
 
           <Field id="email" label="Email" error={errors.email?.message}>
             <Input
-              id="email"
               type="email"
               autoComplete="email"
               placeholder="jane@company.com"
-              aria-invalid={!!errors.email}
               {...register("email")}
             />
           </Field>
@@ -117,11 +113,9 @@ export default function RegisterPage() {
           <Field id="password" label="Password" error={errors.password?.message}>
             <div className="relative">
               <Input
-                id="password"
                 type={showPassword ? "text" : "password"}
                 autoComplete="new-password"
                 placeholder="At least 8 characters"
-                aria-invalid={!!errors.password}
                 className="pr-10"
                 {...register("password")}
               />
@@ -180,33 +174,13 @@ export default function RegisterPage() {
             </Link>
           </p>
           <p className="text-xs text-ink-meta">
-            By creating an account you agree to our Terms of Service and Privacy Policy.
+            By creating an account you agree to our{" "}
+            <Link href="/terms" className="link link-inline">Terms of Service</Link> and{" "}
+            <Link href="/privacy" className="link link-inline">Privacy Policy</Link>.
           </p>
         </div>
       </div>
     </FadeIn>
-  );
-}
-
-function Field({
-  id,
-  label,
-  error,
-  children,
-}: {
-  id: string;
-  label: string;
-  error?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="space-y-1.5">
-      <Label htmlFor={id}>
-        {label}
-      </Label>
-      {children}
-      {error && <p className="text-xs text-warning">{error}</p>}
-    </div>
   );
 }
 

@@ -136,17 +136,6 @@ function TableCaption({
   return <caption className={cn(srOnly ? "sr-only" : "mt-3 text-caption", className)} {...props} />;
 }
 
-/** Full-width row for empty/loading/error content inside the table body. */
-function TableEmpty({ colSpan, children }: { colSpan: number; children: React.ReactNode }) {
-  return (
-    <tr className="hover:bg-transparent">
-      <td colSpan={colSpan} className="p-0">
-        {children}
-      </td>
-    </tr>
-  );
-}
-
 /** Native checkbox with indeterminate support, for row and select-all cells. */
 const SelectionCheckbox = React.forwardRef<
   HTMLInputElement,
@@ -243,6 +232,5 @@ export {
   TableHead,
   TableCell,
   TableCaption,
-  TableEmpty,
   SelectionCheckbox,
 };

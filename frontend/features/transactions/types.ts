@@ -82,6 +82,8 @@ export interface BulkImportResult {
   totalRows: number;
   imported: number;
   skipped: number;
+  // rows already on record, left out; not counted in skipped or errors
+  duplicates: number;
   errors: string[];
   firstTransactionDate: string | null;
   lastTransactionDate:  string | null;

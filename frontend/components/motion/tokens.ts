@@ -9,9 +9,6 @@ export const DURATION_MS = {
   draw: 1000,
 } as const;
 
-// Draws and count-ups may run anywhere in this window.
-export const DRAW_RANGE_MS = [900, 1200] as const;
-
 export const EASE_STANDARD = [0.22, 1, 0.36, 1] as const;
 export const EASE_EXIT = [0.4, 0, 1, 1] as const;
 // ease-in-out for ambient loops

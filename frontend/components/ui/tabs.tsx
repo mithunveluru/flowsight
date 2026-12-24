@@ -40,6 +40,7 @@ export function Tabs<T extends string>({
   onValueChange,
   label,
   idPrefix,
+  dense,
   className,
 }: {
   items: TabItem<T>[];
@@ -47,6 +48,7 @@ export function Tabs<T extends string>({
   onValueChange: (value: T) => void;
   label: string;
   idPrefix: string;
+  dense?: boolean;
   className?: string;
 }) {
   const { ref, geometry } = useTabUnderline<HTMLDivElement>(value);
@@ -88,7 +90,7 @@ export function Tabs<T extends string>({
               tabIndex={active ? 0 : -1}
               data-active={active}
               onClick={() => onValueChange(item.value)}
-              className={tabClass(active)}
+              className={tabClass(active, dense)}
             >
               {item.label}
             </button>
@@ -104,19 +106,22 @@ export function TabPanel({
   idPrefix,
   value,
   active,
+  keepMounted,
   className,
   children,
 }: {
   idPrefix: string;
   value: string;
   active: boolean;
+  // keeps the state of a panel, such as a half-filled form, while another tab shows
+  keepMounted?: boolean;
   className?: string;
   children: React.ReactNode;
 }) {
   const ids = tabIds(idPrefix, value);
   return (
     <div id={ids.panel} role="tabpanel" aria-labelledby={ids.tab} hidden={!active} tabIndex={0} className={className}>
-      {active ? children : null}
+      {active || keepMounted ? children : null}
     </div>
   );
 }

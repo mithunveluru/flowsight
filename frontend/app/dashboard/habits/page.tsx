@@ -6,6 +6,7 @@ import { ArrowRight, Check, X } from "lucide-react";
 import { useInsights, useRecommendationFeedback } from "@/features/insights/hooks";
 import { canAnswer } from "@/features/insights/feedback";
 import { recommendationEvidence } from "@/features/insights/evidence";
+import { parseDate } from "@/features/query-core";
 import type {
   BehavioralPattern,
   CategoryDrift,
@@ -111,6 +112,7 @@ export default function InsightsPage() {
 
       {!hasPatterns && !hasRecommendations && !hasConsequences && (
         <EmptyState
+          as="h2"
           title="Nothing to show just yet"
           description="We need a few months of activity before patterns become reliable. Add some transactions and we will start building the picture."
           action={
@@ -200,7 +202,7 @@ function PatternsSection({ patterns, drifts }: { patterns: BehavioralPattern[]; 
             <li key={d.category}>
               <span className="font-medium text-ink">{d.displayName}</span> {d.direction === "UP" ? "up" : "down"} about{" "}
               <span className="tabular-nums">{formatINR(Math.abs(d.monthlyChange))}</span> a month since{" "}
-              {new Date(d.since).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}.
+              {parseDate(d.since).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}.
             </li>
           ))}
         </ul>

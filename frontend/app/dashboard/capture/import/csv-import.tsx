@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/data-table";
 import { useAnnounce } from "@/components/ui/announcer";
+import { parseDate } from "@/features/query-core";
 import { useImportCsv } from "@/features/transactions/hooks";
 import type { BulkImportResult } from "@/features/transactions/types";
 import { ApiError } from "@/lib/api";
@@ -20,7 +21,20 @@ const ERRORS_SHOWN = 8;
 const formatSize = (bytes: number) => (bytes < 1024 ? `${bytes} B` : `${Math.round(bytes / 1024)} KB`);
 
 const formatDate = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  parseDate(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+
+// rows already on record are left out on purpose; that is not a problem with the file
+const isUpToDate = (r: BulkImportResult) => r.imported === 0 && r.duplicates > 0;
+
+const duplicatesText = ({ duplicates: n }: BulkImportResult) =>
+  !n ? "" : `${n.toLocaleString("en-IN")} ${n === 1 ? "row was" : "rows were"} already in your account and ${n === 1 ? "was" : "were"} left out.`;
+
+function importErrorText(error: unknown): string {
+  if (error instanceof ApiError && error.status === 429) return "You've imported a lot in the last hour. Try again later.";
+  // the server explains what is wrong with the file; a 5xx has nothing useful to add
+  if (error instanceof ApiError && error.status < 500) return error.message;
+  return "The import didn't go through. Your file wasn't saved; try again.";
+}
 
 interface Selected {
   file: File;
@@ -56,11 +70,12 @@ export function CsvImport() {
     if (!selected) return;
     importCsv.mutate(selected.file, {
       onSuccess: (result) => {
-        announce(`Import finished. ${result.imported} imported, ${result.skipped} skipped.`);
+        const known = duplicatesText(result);
+        announce(`Import finished. ${result.imported} imported, ${result.skipped} skipped. ${known}`);
         toast({
-          title: `${result.imported.toLocaleString("en-IN")} transactions added`,
-          description: result.skipped ? `${result.skipped} rows were skipped.` : undefined,
-          tone: result.imported > 0 ? "success" : "error",
+          title: isUpToDate(result) ? "Nothing new to add" : `${result.imported.toLocaleString("en-IN")} transactions added`,
+          description: [result.skipped ? `${result.skipped} rows were skipped.` : "", known].filter(Boolean).join(" ") || undefined,
+          tone: result.imported > 0 || isUpToDate(result) ? "success" : "error",
         });
       },
       onError: () => announce("Import failed.", "assertive"),
@@ -176,9 +191,7 @@ export function CsvImport() {
 
           {importCsv.isError && (
             <p role="alert" className="border-t border-border bg-warning-soft px-5 py-3 text-sm text-warning sm:px-6">
-              {importCsv.error instanceof ApiError && importCsv.error.status === 429
-                ? "You've imported a lot in the last hour. Try again later."
-                : "The import didn't go through. Your file wasn't saved; try again."}
+              {importErrorText(importCsv.error)}
             </p>
           )}
         </Card>
@@ -205,7 +218,8 @@ function DetectedColumns({ preview }: { preview: CsvPreview }) {
 }
 
 function ImportSummary({ result, onAnother }: { result: BulkImportResult; onAnother: () => void }) {
-  const ok = result.imported > 0;
+  const upToDate = isUpToDate(result);
+  const ok = result.imported > 0 || upToDate;
   return (
     <Card as="section" aria-labelledby="import-result-title">
       <div className="flex items-start gap-3">
@@ -220,8 +234,9 @@ function ImportSummary({ result, onAnother }: { result: BulkImportResult; onAnot
         </span>
         <div className="min-w-0">
           <h2 id="import-result-title" className="text-headline">
-            {ok ? "Import finished" : "Nothing was imported"}
+            {upToDate ? "Nothing new to add" : ok ? "Import finished" : "Nothing was imported"}
           </h2>
+          {result.duplicates > 0 && <p className="mt-1 text-supporting">{duplicatesText(result)}</p>}
           {result.firstTransactionDate && result.lastTransactionDate && (
             <p className="mt-1 text-supporting">
               Transactions from {formatDate(result.firstTransactionDate)} to {formatDate(result.lastTransactionDate)}.

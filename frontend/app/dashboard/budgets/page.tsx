@@ -3,7 +3,7 @@
 import { TitleRow } from "@/components/layout/title-row";
 import { useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, Pencil, Plus, Target, XCircle } from "lucide-react";
+import { AlertTriangle, Pencil, Plus, Target } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -42,6 +42,7 @@ import {
   type TransactionCategory,
 } from "@/features/transactions/types";
 import { CategoryPill } from "@/components/ui/category-pill";
+import { AMOUNT_LIMIT, isStorableAmount } from "@/features/transactions/currency";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -58,7 +59,7 @@ const STATUS_META: Record<BudgetStatus, { label: string; cls: string; tone: Prog
 
 const schema = z.object({
   category:     z.string().optional(),
-  monthlyLimit: z.coerce.number({ error: "Enter a valid amount" }).positive("Amount must be greater than zero"),
+  monthlyLimit: z.coerce.number({ error: "Enter a valid amount" }).positive("Amount must be greater than zero").refine(isStorableAmount, AMOUNT_LIMIT),
   rollover:     z.boolean().optional(),
 });
 type FormValues = z.infer<typeof schema>;
@@ -135,6 +136,7 @@ export default function BudgetsPage() {
         </>
       ) : (
         <EmptyState
+          as="h2"
           icon={<Target className="h-8 w-8 text-ink-meta" strokeWidth={1.5} aria-hidden="true" />}
           title="No budgets set"
           description="Define a monthly limit per category, or one overall cap, to keep your spending in view."
@@ -156,7 +158,7 @@ export default function BudgetsPage() {
         open={showForm}
         budget={editing}
         existingCategories={summary?.budgets.map((b) => b.category).filter(Boolean) as TransactionCategory[] ?? []}
-        hasOverall={summary?.budgets.some((b) => b.category === null) ?? false}
+        hasOverall={summary?.budgets.some((b) => b.category == null) ?? false}
         onClose={() => { setShowForm(false); setEditing(null); }}
         onSaved={handleSave}
       />

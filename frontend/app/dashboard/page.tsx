@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Info } from "lucide-react";
+import { parseDate } from "@/features/query-core";
 import { useAuthStore } from "@/store/auth";
 import { CaptureMenu } from "@/components/layout/capture-menu";
 import { TitleRow } from "@/components/layout/title-row";
@@ -29,7 +30,7 @@ function greeting(hour: number): string {
 }
 
 const formatDay = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  parseDate(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
 export default function TodayPage() {
   const router = useRouter();

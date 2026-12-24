@@ -8,8 +8,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { authApi } from "@/features/auth/api";
 import { useAuthStore } from "@/store/auth";
 import { ApiError } from "@/lib/api";
@@ -65,7 +65,7 @@ export default function LoginPage() {
 
         <form method="post" onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
           {errors.root && (
-            <div className="rounded-md bg-warning-soft px-3.5 py-2.5 text-sm text-warning">
+            <div role="alert" className="rounded-md bg-warning-soft px-3.5 py-2.5 text-sm text-warning">
               {errors.root.message}
             </div>
           )}
@@ -76,11 +76,9 @@ export default function LoginPage() {
             error={errors.email?.message}
           >
             <Input
-              id="email"
               type="email"
               autoComplete="email"
               placeholder="you@company.com"
-              aria-invalid={!!errors.email}
               {...register("email")}
             />
           </Field>
@@ -89,7 +87,7 @@ export default function LoginPage() {
             id="password"
             label="Password"
             error={errors.password?.message}
-            rightSlot={
+            labelAction={
               <Link
                 href="/auth/forgot-password"
                 className="text-sm link"
@@ -100,11 +98,9 @@ export default function LoginPage() {
           >
             <div className="relative">
               <Input
-                id="password"
                 type={showPassword ? "text" : "password"}
                 autoComplete="current-password"
                 placeholder="Enter your password"
-                aria-invalid={!!errors.password}
                 className="pr-10"
                 {...register("password")}
               />
@@ -145,32 +141,5 @@ export default function LoginPage() {
         </p>
       </div>
     </FadeIn>
-  );
-}
-
-function Field({
-  id,
-  label,
-  error,
-  rightSlot,
-  children,
-}: {
-  id: string;
-  label: string;
-  error?: string;
-  rightSlot?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="space-y-1.5">
-      <div className="flex items-center justify-between">
-        <Label htmlFor={id}>
-          {label}
-        </Label>
-        {rightSlot}
-      </div>
-      {children}
-      {error && <p className="text-xs text-warning">{error}</p>}
-    </div>
   );
 }

@@ -7,6 +7,7 @@ import { formatProbability } from "@/components/ui/confidence";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
 import { ListItem, ListMotion } from "@/components/motion/list";
 import { RuleSuggestionCard } from "@/features/merchants/rule-suggestion";
+import { parseDate } from "@/features/query-core";
 import { CategoryDot, CategorySignalChip } from "@/features/transactions/category-ui";
 import { formatMoney } from "@/features/transactions/currency";
 import { useReviewQueue, useUpdateTransaction } from "@/features/transactions/hooks";
@@ -62,6 +63,7 @@ export function ReviewQueue() {
 
       {open.length === 0 ? (
         <EmptyState
+          as="h2"
           icon={<PartyPopper />}
           title={answered.size > 0 ? "All done for now" : "Nothing to check"}
           description={
@@ -86,7 +88,7 @@ export function ReviewQueue() {
                 <div className="min-w-0">
                   <p className="truncate font-medium text-ink">{tx.merchant ?? tx.description}</p>
                   <p className="truncate text-xs text-muted-foreground" title={tx.description}>
-                    {new Date(tx.transactionDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+                    {parseDate(tx.transactionDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
                     {tx.merchant && tx.description !== tx.merchant ? ` · ${tx.description}` : ""}
                   </p>
                 </div>

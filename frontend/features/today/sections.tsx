@@ -21,8 +21,9 @@ import { leakEvidence } from "@/features/insights/evidence";
 import type { LeakInsight } from "@/features/leaks/types";
 import { useRecentReceipts } from "@/features/receipts/hooks";
 import { useRecurring } from "@/features/recurring/hooks";
+import { formatMoney } from "@/features/transactions/currency";
 import { useTransactions, useUncategorizedCount } from "@/features/transactions/hooks";
-import { monthToDate } from "@/features/query-core";
+import { monthToDate, parseDate } from "@/features/query-core";
 import { ListItem, ListMotion } from "@/components/motion/list";
 import { cn } from "@/lib/utils";
 import {
@@ -49,7 +50,7 @@ const MonthChart = dynamic(() => import("./month-chart"), {
 
 export const RECENT_PAGE = { page: 0, size: 50 } as const;
 
-const formatDay = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+const formatDay = (iso: string) => parseDate(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 
 interface QueryLike {
   isPending: boolean;
@@ -496,7 +497,7 @@ export function RecentActivity() {
               <TableCell align="right" className={cn("whitespace-nowrap px-sp-xl font-medium", tx.type === "DEBIT" ? "text-ink" : "text-positive")}>
                 <span className="sr-only">{tx.type === "DEBIT" ? "Spent " : "Received "}</span>
                 <span aria-hidden="true">{tx.type === "DEBIT" ? "−" : "+"}</span>
-                {formatRupees(Number(tx.amount))}
+                {formatMoney(Number(tx.amount), tx.currency)}
               </TableCell>
             </TableRow>
           ))}

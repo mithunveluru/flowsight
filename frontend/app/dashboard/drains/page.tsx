@@ -59,6 +59,7 @@ export default function LeaksPage() {
         <ErrorState title="Money drains did not load" error={query.error} onRetry={() => query.refetch()} />
       ) : !data || data.totalLeaksFound === 0 ? (
         <EmptyState
+          as="h2"
           icon={<Droplets />}
           title="Nothing to recover"
           description="No duplicate subscriptions, price hikes, or fee patterns showed up in your last three months."

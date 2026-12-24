@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { currencyOptions, currencySymbol, formatMoney, normalizeCurrency, parseAmount } from "../currency.ts";
+import { currencyOptions, currencySymbol, formatMoney, isStorableAmount, normalizeCurrency, parseAmount } from "../currency.ts";
 
 test("currency codes are normalized and junk is rejected", () => {
   assert.equal(normalizeCurrency(" usd "), "USD");
@@ -36,4 +36,12 @@ test("typed amounts accept grouping and reject anything else", () => {
   assert.equal(parseAmount("4e2"), null);
   assert.equal(parseAmount(""), null);
   assert.equal(parseAmount(315), 315);
+});
+
+test("budget and goal amounts fit thirteen digits and two decimals", () => {
+  assert.equal(isStorableAmount(0), true);
+  assert.equal(isStorableAmount(0.07), true);
+  assert.equal(isStorableAmount(9_999_999_999_999), true);
+  assert.equal(isStorableAmount(1234.567), false);
+  assert.equal(isStorableAmount(10_000_000_000_000), false);
 });

@@ -21,6 +21,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAnnounce } from "@/components/ui/announcer";
 import { RuleSuggestionCard } from "@/features/merchants/rule-suggestion";
+import { parseDate } from "@/features/query-core";
 import { takeNewTransaction } from "@/features/transactions/new-row";
 import { toast } from "@/components/ui/toast-store";
 import { transactionApi } from "@/features/transactions/api";
@@ -57,7 +58,7 @@ const ALL = "__all__";
 const SOURCES: TransactionSource[] = ["MANUAL", "CSV", "OCR", "SAMPLE"];
 
 const dateText = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  parseDate(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
 export function TransactionsTable() {
   const announce = useAnnounce();
@@ -116,7 +117,7 @@ export function TransactionsTable() {
         announce("Transaction deleted.");
         toast({ title: "Transaction removed", tone: "success" });
       } catch (e) {
-        announce(e instanceof Error ? e.message : "Could not delete the transaction.", "assertive");
+        toast({ title: "Transaction not removed", description: e instanceof Error ? e.message : undefined, tone: "error" });
       }
     },
     [cache, announce]
@@ -223,6 +224,7 @@ export function TransactionsTable() {
       ) : rows.length === 0 ? (
         loaded.length === 0 && !category ? (
           <EmptyState
+            as="h2"
             icon={<ReceiptText />}
             title="Nothing recorded yet"
             description="Import a bank statement CSV or add your first transaction by hand."
@@ -242,6 +244,7 @@ export function TransactionsTable() {
           />
         ) : (
           <EmptyState
+            as="h2"
             icon={<Search />}
             title="No matching transactions"
             description={

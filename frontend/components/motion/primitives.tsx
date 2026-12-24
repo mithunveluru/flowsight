@@ -12,11 +12,8 @@ import { Grow } from "./grow";
 import { EASE_LOOP, EASE_STANDARD, EASE_EXIT, countUpValue, drift, enterTransition } from "./tokens";
 import { cubicBezier, tween } from "./tween";
 
-
 export { EASE_LOOP, EASE_STANDARD, EASE_EXIT };
-// ease-out alias kept for existing call sites
-export const EASE_OUT = EASE_STANDARD;
-export { DURATION, DrawLine, FadeIn, Reveal, RevealOnScroll, Stagger, StaggerContainer, StaggerItem } from "./css-motion";
+export { DURATION, DrawLine, FadeIn, Reveal, Stagger, StaggerContainer, StaggerItem } from "./css-motion";
 
 const loadFeatures = () => import("./dom-features").then((mod) => mod.default);
 
@@ -60,11 +57,6 @@ export function CountUp({
 }
 
 export const AnimatedNumber = CountUp;
-
-/** Kept for call sites; flat identity draws no ambient gradients. */
-export function AmbientGlow(_: { className?: string }) {
-  return null;
-}
 
 // AnimatedSwitch: fades between content keyed by viewKey.
 export function AnimatedSwitch({

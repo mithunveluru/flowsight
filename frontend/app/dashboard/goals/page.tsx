@@ -26,12 +26,14 @@ import { goalsApi } from "@/features/goals/api";
 import { useGoals } from "@/features/goals/hooks";
 import { assessReach, type ReachAssessment } from "@/features/goals/reach";
 import { useForecast } from "@/features/analytics/hooks";
+import { isoDate, parseDate } from "@/features/query-core";
 import { forecastEvidence } from "@/features/insights/evidence";
 import type { ForecastSeries } from "@/features/analytics/types";
 import { EvidenceDrawer, EvidenceTrigger } from "@/components/ui/evidence-drawer";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
 import type { Goal, GoalStatus, PaceStatus } from "@/features/goals/types";
 import { ApiError } from "@/lib/api";
+import { AMOUNT_LIMIT, isStorableAmount } from "@/features/transactions/currency";
 import { cn } from "@/lib/utils";
 
 function formatINR(v: number) {
@@ -51,15 +53,15 @@ const ICON_CHOICES = ["🏠", "✈️", "🚗", "💍", "🎓", "💼", "🏖️
 
 const goalSchema = z.object({
   name:          z.string().min(1, "Name is required").max(255),
-  targetAmount:  z.coerce.number({ error: "Enter a valid amount" }).positive("Target must be greater than zero"),
-  currentAmount: z.coerce.number().min(0).optional(),
+  targetAmount:  z.coerce.number({ error: "Enter a valid amount" }).positive("Target must be greater than zero").refine(isStorableAmount, AMOUNT_LIMIT),
+  currentAmount: z.coerce.number({ error: "Enter a valid amount" }).min(0, "Amount cannot be negative").refine(isStorableAmount, AMOUNT_LIMIT).optional(),
   targetDate:    z.string().min(1, "Target date is required"),
   icon:          z.string().optional(),
 });
 type GoalFormValues = z.infer<typeof goalSchema>;
 
 const contributionSchema = z.object({
-  amount: z.coerce.number({ error: "Enter an amount" }).positive("Amount must be greater than zero"),
+  amount: z.coerce.number({ error: "Enter an amount" }).positive("Amount must be greater than zero").refine(isStorableAmount, AMOUNT_LIMIT),
 });
 type ContributionValues = z.infer<typeof contributionSchema>;
 
@@ -118,6 +120,7 @@ export default function GoalsPage() {
         <LoadingState variant="card" rows={3} label="Loading goals" />
       ) : goals.length === 0 ? (
         <EmptyState
+          as="h2"
           icon={<Flag className="h-8 w-8 text-ink-meta" strokeWidth={1.5} aria-hidden="true" />}
           title="No goals set"
           description="Name a target with a deadline. We will track your progress and suggest a daily pace."
@@ -262,7 +265,7 @@ function GoalCard({
 }) {
   const paceMeta = PACE_META[goal.paceStatus];
   const pct      = Math.min(100, goal.percentComplete);
-  const targetDate = new Date(goal.targetDate).toLocaleDateString("en-IN", {
+  const targetDate = parseDate(goal.targetDate).toLocaleDateString("en-IN", {
     day: "numeric", month: "short", year: "numeric",
   });
   const isCompleted = goal.status === "COMPLETED" || goal.paceStatus === "COMPLETED";
@@ -332,7 +335,8 @@ function GoalFormDrawer({
   const [serverError, setServerError] = useState<string | null>(null);
   const [selectedIcon, setSelectedIcon] = useState<string>(goal?.icon ?? ICON_CHOICES[0]);
 
-  const tomorrow = new Date(Date.now() + 86400000).toISOString().split("T")[0];
+  const now = new Date();
+  const tomorrow = isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
 
   const { register, handleSubmit, formState: { errors, isSubmitting } } =
     useForm<z.input<typeof goalSchema>, unknown, GoalFormValues>({
@@ -406,7 +410,7 @@ function GoalFormDrawer({
               </div>
             </Field>
 
-            <Field label="Already saved (optional)">
+            <Field label="Already saved (optional)" error={errors.currentAmount?.message}>
               <div className="flex items-center gap-sp-sm">
                 <span className="text-sm text-ink-meta">INR</span>
                 <Input type="number" step="0.01" min="0" {...register("currentAmount")} placeholder="0.00" className="flex-1" />

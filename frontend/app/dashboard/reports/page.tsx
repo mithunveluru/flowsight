@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { TitleRow } from "@/components/layout/title-row";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Alert, SectionHead, Surface } from "@/components/insight/page-kit";
+import { Alert } from "@/components/insight/page-kit";
 import { ProgressBar, type ProgressTone } from "@/components/insight/progress";
 import { CountUp, Reveal } from "@/components/motion/primitives";
 import { ConfirmButton } from "@/components/ui/confirm-button";
@@ -28,6 +28,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { isoDate, monthToDate, parseDate, wholeMonth } from "@/features/query-core";
 import { reportsApi } from "@/features/reports/api";
 import type {
   ReportJob,
@@ -47,24 +48,6 @@ function formatINR(v: number) {
   return `₹${Number(v).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
 }
 
-function isoToday(): string {
-  return new Date().toISOString().split("T")[0];
-}
-
-function isoMonthStart(): string {
-  const d = new Date();
-  return new Date(d.getFullYear(), d.getMonth(), 1).toISOString().split("T")[0];
-}
-
-function previousMonthRange(): { from: string; to: string } {
-  const now = new Date();
-  const firstOfThis = new Date(now.getFullYear(), now.getMonth(), 1);
-  const lastOfPrev  = new Date(firstOfThis.getTime() - 86400000);
-  const firstOfPrev = new Date(lastOfPrev.getFullYear(), lastOfPrev.getMonth(), 1);
-  const fmt = (d: Date) => d.toISOString().split("T")[0];
-  return { from: fmt(firstOfPrev), to: fmt(lastOfPrev) };
-}
-
 export default function ReportsPage() {
   return (
     <div className="space-y-sp-hero">
@@ -79,8 +62,8 @@ export default function ReportsPage() {
 }
 
 function CsvExportCard() {
-  const [from,      setFrom]      = useState(isoMonthStart());
-  const [to,        setTo]        = useState(isoToday());
+  const [from,      setFrom]      = useState(() => monthToDate(new Date()).from);
+  const [to,        setTo]        = useState(() => isoDate(new Date()));
   const [category,  setCategory]  = useState<TransactionCategory | "__all__">("__all__");
   const [busy,      setBusy]      = useState(false);
   const [error,     setError]     = useState<string | null>(null);
@@ -112,7 +95,7 @@ function CsvExportCard() {
             <Input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} />
           </Field>
           <Field label="To">
-            <Input type="date" value={to} max={isoToday()} onChange={(e) => setTo(e.target.value)} />
+            <Input type="date" value={to} max={isoDate(new Date())} onChange={(e) => setTo(e.target.value)} />
           </Field>
           <Field label="Category">
             <Select value={category} onValueChange={(v) => setCategory(v as TransactionCategory | "__all__")}>
@@ -154,11 +137,12 @@ function CsvExportCard() {
 }
 
 function MonthlyReportsCard() {
-  const thisMonth = { from: isoMonthStart(), to: isoToday() };
-  const lastMonth = previousMonthRange();
+  const now = new Date();
+  const thisMonth = monthToDate(now);
+  const lastMonth = wholeMonth(now.getFullYear(), now.getMonth() - 1);
 
   const fmtMonth = (iso: string) =>
-    new Date(iso).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+    parseDate(iso).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
 
   return (
     <Section
@@ -240,7 +224,7 @@ function TaxSummaryCard() {
                   </p>
                   <p className="mt-sp-xs text-xs text-ink-meta">
                     {s.entries.length} transaction{s.entries.length === 1 ? "" : "s"}
-                    {s.limit && s.remainingLimit !== null && (
+                    {s.limit && s.remainingLimit != null && (
                       <> · {formatINR(s.remainingLimit)} of limit remaining</>
                     )}
                   </p>
@@ -310,42 +294,71 @@ function fmtTimestamp(iso: string | null): string {
   });
 }
 
+const POLL_MS = 1200;
+const MAX_POLL_FAILURES = 5;
+
+const isFinished = (job: ReportJob) => job.status === "READY" || job.status === "FAILED";
+
 function IntelligenceReportsCard() {
   const [preset,   setPreset]   = useState<ReportPreset>("LAST_30_DAYS");
-  const [from,     setFrom]     = useState(isoMonthStart());
-  const [to,       setTo]       = useState(isoToday());
+  const [from,     setFrom]     = useState(() => monthToDate(new Date()).from);
+  const [to,       setTo]       = useState(() => isoDate(new Date()));
   const [history,  setHistory]  = useState<ReportJobPage | null>(null);
   const [creating, setCreating] = useState(false);
   const [error,    setError]    = useState<string | null>(null);
   const [activeJob, setActiveJob] = useState<ReportJob | null>(null);
 
-  // Initial load of history
   const refreshHistory = async () => {
     try {
       const page = await reportsApi.listReportJobs(0, 5);
       setHistory(page);
+      return page;
     } catch {
-      // silent — history is non-critical
+      return null; // history is non-critical
     }
   };
-  useEffect(() => { refreshHistory(); }, []);
-
-  // Poll the active job every 1.2s until READY or FAILED
+  // pick a report up again when the page was reloaded while it was being prepared
   useEffect(() => {
-    if (!activeJob || activeJob.status === "READY" || activeJob.status === "FAILED") return;
-    const timer = setInterval(async () => {
+    refreshHistory().then((page) => {
+      const running = page?.content.find((job) => !isFinished(job));
+      if (running) setActiveJob((current) => current ?? running);
+    });
+  }, []);
+
+  // The report is built in the background: check on it until it is ready or failed
+  const pollingId = activeJob && !isFinished(activeJob) ? activeJob.id : null;
+  useEffect(() => {
+    if (!pollingId) return;
+    let stopped = false;
+    let failures = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    const poll = async () => {
       try {
-        const updated = await reportsApi.getReportJob(activeJob.id);
+        const updated = await reportsApi.getReportJob(pollingId);
+        if (stopped) return;
+        failures = 0;
         setActiveJob(updated);
-        if (updated.status === "READY" || updated.status === "FAILED") {
+        if (isFinished(updated)) {
           refreshHistory();
+          return;
         }
       } catch {
-        // ignore — will retry
+        if (stopped) return;
+        failures += 1;
+        if (failures >= MAX_POLL_FAILURES) {
+          setActiveJob(null);
+          setError("We could not check on your report. It may still be in progress; reload the page to see it.");
+          return;
+        }
       }
-    }, 1200);
-    return () => clearInterval(timer);
-  }, [activeJob]);
+      timer = setTimeout(poll, POLL_MS);
+    };
+    timer = setTimeout(poll, POLL_MS);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [pollingId]);
 
   const handleGenerate = async () => {
     setCreating(true);
@@ -407,7 +420,7 @@ function IntelligenceReportsCard() {
                 <Input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} />
               </Field>
               <Field label="To">
-                <Input type="date" value={to} max={isoToday()} onChange={(e) => setTo(e.target.value)} />
+                <Input type="date" value={to} max={isoDate(new Date())} onChange={(e) => setTo(e.target.value)} />
               </Field>
             </>
           ) : (
@@ -422,7 +435,7 @@ function IntelligenceReportsCard() {
         {error && <Alert>{error}</Alert>}
 
         <div className="flex items-center justify-end">
-          <Button className="coarse:h-11" onClick={handleGenerate} disabled={creating || (activeJob != null && activeJob.status !== "READY" && activeJob.status !== "FAILED")}>
+          <Button className="coarse:h-11" onClick={handleGenerate} disabled={creating || pollingId != null}>
             {creating ? (
               <><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Starting</>
             ) : (
@@ -454,16 +467,6 @@ function IntelligenceReportsCard() {
   );
 }
 
-// rotating step labels shown during GENERATING
-const ANALYSIS_STEPS = [
-  "Reviewing your transactions",
-  "Tracing spending patterns",
-  "Rounding up your subscriptions",
-  "Finding money worth recovering",
-  "Drafting the summary",
-  "Composing the document",
-] as const;
-
 function ActiveJobCard({
   job, onDownload,
 }: {
@@ -474,14 +477,7 @@ function ActiveJobCard({
   const isFailed   = job.status === "FAILED";
   const inProgress = job.status === "PENDING" || job.status === "GENERATING";
 
-  // Rotate through the analysis steps during GENERATING to create the
-  // perception of intelligent work happening behind the scenes.
-  const [stepIdx, setStepIdx] = useState(0);
-  useEffect(() => {
-    if (!inProgress) return;
-    const t = setInterval(() => setStepIdx((i) => (i + 1) % ANALYSIS_STEPS.length), 1500);
-    return () => clearInterval(t);
-  }, [inProgress]);
+  const progressText = job.status === "PENDING" ? "Waiting to start" : "Preparing your review";
 
   const targetPct = isReady ? 100 : isFailed ? 100 : job.status === "PENDING" ? 25 : 70;
   const tone: ProgressTone = isFailed ? "warning" : "primary";
@@ -508,7 +504,7 @@ function ActiveJobCard({
       <div className="mt-sp-wide space-y-sp-sm">
         <div className="flex h-4 items-center justify-between text-xs" aria-live="polite">
           <AnimatedSwitch
-            viewKey={isReady ? "ready" : isFailed ? "failed" : `step-${stepIdx}`}
+            viewKey={job.status}
             className="flex items-center gap-sp-sm"
           >
             {isReady ? (
@@ -524,7 +520,7 @@ function ActiveJobCard({
             ) : (
               <span className="flex items-center gap-sp-sm text-ink-meta">
                 <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-                {ANALYSIS_STEPS[stepIdx]}
+                {progressText}
               </span>
             )}
           </AnimatedSwitch>
@@ -535,7 +531,7 @@ function ActiveJobCard({
           tone={tone}
           value={targetPct}
           label={`Report progress, ${job.periodLabel}`}
-          valueText={isReady ? "Ready" : isFailed ? "Failed" : ANALYSIS_STEPS[stepIdx]}
+          valueText={isReady ? "Ready" : isFailed ? "Failed" : progressText}
         />
         {job.errorMessage && <p className="text-xs text-warning">{job.errorMessage}</p>}
       </div>

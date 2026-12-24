@@ -7,6 +7,7 @@ import { Field } from "@/components/ui/field";
 import { useAnnounce } from "@/components/ui/announcer";
 import { formatProbability } from "@/components/ui/confidence";
 import { RuleSuggestionCard } from "@/features/merchants/rule-suggestion";
+import { parseDate } from "@/features/query-core";
 import { CategoryDot, CategoryPicker, CategorySignalChip } from "./category-ui";
 import { formatMoney } from "./currency";
 import { useUpdateTransaction } from "./hooks";
@@ -69,7 +70,7 @@ export function SavedTransactionPanel({
           <span className="mx-1.5 text-muted-foreground">·</span>
           <span className="tabular-nums">{formatMoney(tx.amount, tx.currency)}</span>
           <span className="mx-1.5 text-muted-foreground">·</span>
-          {new Date(tx.transactionDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+          {parseDate(tx.transactionDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
         </p>
       </div>
 

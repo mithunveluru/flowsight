@@ -28,6 +28,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { simulationApi } from "@/features/simulation/api";
+import { canSimulate, isDecrease, withDirection } from "@/features/simulation/input";
 import {
   assumptionText,
   clampReturn,
@@ -120,20 +121,32 @@ export default function SimulatePage() {
 
   // Debounced auto-simulation keeps the page live without spamming the API
   useEffect(() => {
-    if (!scenario.amount || scenario.amount <= 0) return;
-    const t = setTimeout(async () => {
-      setLoading(true);
+    if (!canSimulate(scenario)) {
+      setResult(null);
       setError(null);
+      setLoading(false);
+      return;
+    }
+    // set once the scenario changes again, so an older answer never replaces a newer one
+    let stale = false;
+    setLoading(true);
+    const t = setTimeout(async () => {
       try {
         const r = await simulationApi.simulate(scenario);
+        if (stale) return;
         setResult(r);
+        setError(null);
       } catch (e) {
+        if (stale) return;
+        setResult(null);
         setError(e instanceof Error ? e.message : "Simulation failed");
-      } finally {
-        setLoading(false);
       }
+      setLoading(false);
     }, 300);
-    return () => clearTimeout(t);
+    return () => {
+      stale = true;
+      clearTimeout(t);
+    };
   }, [scenario, attempt]);
 
   const handleTypeChange = useCallback((type: ScenarioType) => {
@@ -150,7 +163,7 @@ export default function SimulatePage() {
             <ScenarioBuilder scenario={scenario} onChange={setScenario} onTypeChange={handleTypeChange} />
           </aside>
 
-          <section aria-label="Results" className="min-w-0 space-y-sp-max">
+          <section aria-label="Results" aria-busy={loading} className="min-w-0 space-y-sp-max">
             {error && (
               <ErrorState
                 title="The simulation did not run"
@@ -160,7 +173,7 @@ export default function SimulatePage() {
             )}
 
             {result ? (
-              <Stagger className="space-y-sp-max">
+              <Stagger className={cn("space-y-sp-max transition-opacity duration-fast", loading && "opacity-60")}>
                 <StaggerItem><ImpactSummary result={result} /></StaggerItem>
                 {result.monteCarlo && (
                   <StaggerItem><FanCard mc={result.monteCarlo} assumptions={result.assumptions} /></StaggerItem>
@@ -176,7 +189,7 @@ export default function SimulatePage() {
                   <StaggerItem><LowDataNotice /></StaggerItem>
                 )}
               </Stagger>
-            ) : (
+            ) : !error && (
               <Reveal><PendingState loading={loading} /></Reveal>
             )}
           </section>
@@ -258,8 +271,8 @@ function ScenarioBuilder({
           <>
             <Field label="Direction">
               <Select
-                value={scenario.amount >= 0 ? "INCREASE" : "DECREASE"}
-                onValueChange={(v) => update({ amount: v === "INCREASE" ? Math.abs(scenario.amount) : -Math.abs(scenario.amount) })}
+                value={isDecrease(scenario.amount) ? "DECREASE" : "INCREASE"}
+                onValueChange={(v) => update({ amount: withDirection(scenario.amount, v === "DECREASE") })}
               >
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -272,7 +285,7 @@ function ScenarioBuilder({
               label="Monthly amount"
               type={scenario.type}
               value={Math.abs(scenario.amount)}
-              onChange={(v) => update({ amount: scenario.amount < 0 ? -v : v })}
+              onChange={(v) => update({ amount: withDirection(v, isDecrease(scenario.amount)) })}
             />
             <Field label="Duration (months)">
               <NumberInput value={scenario.durationMonths ?? 12} onChange={(v) => update({ durationMonths: v })} min={1} max={120} />
@@ -478,7 +491,6 @@ function FlexibilityCard({
   return (
     <Surface>
       <SectionHead
-        as="h3"
         title="Breathing room"
         lead="How much room you would have to absorb surprises and pursue what comes next."
         className="mb-sp-giant"
@@ -554,6 +566,7 @@ function ProjectionChart({ projection }: { projection: Projection }) {
   return (
     <Surface>
       <ChartPanel
+        as="h2"
         title="12-month projection"
         description="Cumulative savings position, current trajectory against simulated."
         summary={last ? `After ${data.length} months: ${formatINR(last.before)} on the current trajectory, ${formatINR(last.after)} with this decision.` : undefined}
@@ -604,6 +617,7 @@ function FanCard({ mc, assumptions }: { mc: MonteCarloResult; assumptions?: Simu
   return (
     <Surface>
       <ChartPanel
+        as="h2"
         title="Range of outcomes"
         description="Cumulative savings from today across thousands of simulated futures that replay your own month-to-month swings."
         summary={fanSummary(mc.fan)}
@@ -676,7 +690,7 @@ function GoalOddsCard({ odds }: { odds: NonNullable<MonteCarloResult["goal"]> })
   const pct = Math.round(odds.probabilityByTargetDate * 100);
   return (
     <Surface>
-      <h3 className="text-ty-subhead text-ink">Chance of reaching {odds.goalName}</h3>
+      <h2 className="text-ty-subhead text-ink">Chance of reaching {odds.goalName}</h2>
       <p className="mt-sp-sm text-ty-section-title tabular-nums text-ink">{percent(odds.probabilityByTargetDate)}</p>
       <ProgressBar
         className="mt-sp-xl"
@@ -696,7 +710,7 @@ function TradeoffAnalysis({ tradeoffs }: { tradeoffs: Tradeoff[] }) {
   if (tradeoffs.length === 0) return null;
   return (
     <Surface>
-      <SectionHead as="h3" title="Key tradeoffs" lead="The concrete numbers behind this decision." className="mb-sp-giant" />
+      <SectionHead title="Key tradeoffs" lead="The concrete numbers behind this decision." className="mb-sp-giant" />
       <div className="grid gap-sp-wide sm:grid-cols-3">
         {tradeoffs.map((t, i) => (
           <div key={i} className="glass-well rounded-md p-sp-wide">
@@ -714,7 +728,7 @@ function ConsequenceInsights({ insights }: { insights: ConsequenceInsight[] }) {
   if (insights.length === 0) return null;
   return (
     <Surface>
-      <SectionHead as="h3" title="Consequences" lead="Plain-language read-outs grounded in your data." className="mb-sp-giant" />
+      <SectionHead title="Consequences" lead="Plain-language read-outs grounded in your data." className="mb-sp-giant" />
       <ul className="space-y-sp-xl">
         {insights.map((ins, i) => {
           const meta = SEVERITY_ICON[ins.severity];

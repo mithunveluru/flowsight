@@ -65,3 +65,8 @@ export function parseAmount(input: string | number | null | undefined): number |
   const n = Number(s);
   return n > 0 ? n : null;
 }
+
+export const AMOUNT_LIMIT = "Amount is too large or has more than two decimals";
+
+/** Budgets and goals are stored with up to 13 digits before the point and two after. */
+export const isStorableAmount = (n: number): boolean => Math.abs(n) < 1e13 && Number(n.toFixed(2)) === n;

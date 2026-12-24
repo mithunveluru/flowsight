@@ -7,6 +7,7 @@ import { AlertTriangle, ArrowDown, ArrowLeft, ArrowUp, Loader2, Printer } from "
 import { Button } from "@/components/ui/button";
 import { reportsApi } from "@/features/reports/api";
 import type { MonthlyReport } from "@/features/reports/types";
+import { parseDate } from "@/features/query-core";
 import { CATEGORY_META } from "@/features/transactions/types";
 import { cn } from "@/lib/utils";
 
@@ -15,7 +16,7 @@ function formatINR(v: number) {
 }
 
 function fmtDate(iso: string) {
-  return new Date(iso).toLocaleDateString("en-IN", {
+  return parseDate(iso).toLocaleDateString("en-IN", {
     day: "numeric", month: "long", year: "numeric",
   });
 }
@@ -40,6 +41,23 @@ export default function MonthlyReportPage() {
       .catch((e) => setError(e instanceof Error ? e.message : "Failed to load report"))
       .finally(() => setLoading(false));
   }, [from, to]);
+
+  // paper is white, so print with the light colours
+  useEffect(() => {
+    const root = document.documentElement;
+    let wasDark = false;
+    const before = () => {
+      wasDark = root.classList.contains("dark");
+      root.classList.remove("dark");
+    };
+    const after = () => root.classList.toggle("dark", wasDark);
+    window.addEventListener("beforeprint", before);
+    window.addEventListener("afterprint", after);
+    return () => {
+      window.removeEventListener("beforeprint", before);
+      window.removeEventListener("afterprint", after);
+    };
+  }, []);
 
   if (loading) {
     return (
@@ -253,24 +271,23 @@ export default function MonthlyReportPage() {
           html, body {
             background: white !important;
           }
-          /* Hide everything outside the report */
-          aside, header.flex.h-header, nav, .report-toolbar {
-            display: none !important;
-          }
-          main {
-            overflow: visible !important;
-            padding: 0 !important;
-          }
-          main > div {
+          /* Only the report prints: undo the app frame around it and hide what sits beside it */
+          div:has(.report-page), main:has(.report-page) {
+            display: block !important;
+            height: auto !important;
             max-width: 100% !important;
+            margin: 0 !important;
             padding: 0 !important;
+            overflow: visible !important;
+          }
+          div:has(.report-page) > *:not(:has(.report-page)):not(.report-page),
+          main:has(.report-page) > *:not(:has(.report-page)):not(.report-page),
+          .report-toolbar {
+            display: none !important;
           }
           .report-page {
             max-width: 100% !important;
             margin: 0 !important;
-          }
-          .report-content {
-            padding: 2cm !important;
           }
           /* Page break before tax section */
           .report-page-break-before {
@@ -283,7 +300,7 @@ export default function MonthlyReportPage() {
         }
         @page {
           size: A4;
-          margin: 0;
+          margin: 2cm;
         }
       `}</style>
     </div>

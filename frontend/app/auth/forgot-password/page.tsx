@@ -7,8 +7,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { authApi } from "@/features/auth/api";
 import { ApiError } from "@/lib/api";
 import { FadeIn } from "@/components/motion/css-motion";
@@ -44,7 +44,7 @@ export default function ForgotPasswordPage() {
   };
 
   if (submitted) {
-    return <SuccessState email={submitted} />;
+    return <SuccessState email={submitted} onRetry={() => setSubmitted(null)} />;
   }
 
   return (
@@ -61,25 +61,19 @@ export default function ForgotPasswordPage() {
 
         <form method="post" onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
           {errors.root && (
-            <div className="rounded-md bg-warning-soft px-3.5 py-2.5 text-sm text-warning">
+            <div role="alert" className="rounded-md bg-warning-soft px-3.5 py-2.5 text-sm text-warning">
               {errors.root.message}
             </div>
           )}
 
-          <div className="space-y-1.5">
-            <Label htmlFor="email">
-              Email
-            </Label>
+          <Field id="email" label="Email" error={errors.email?.message}>
             <Input
-              id="email"
               type="email"
               autoComplete="email"
               placeholder="you@company.com"
-              aria-invalid={!!errors.email}
               {...register("email")}
             />
-            {errors.email && <p className="text-xs text-warning">{errors.email.message}</p>}
-          </div>
+          </Field>
 
           <Button type="submit" className="group w-full" disabled={isSubmitting}>
             {isSubmitting ? (
@@ -108,7 +102,7 @@ export default function ForgotPasswordPage() {
   );
 }
 
-function SuccessState({ email }: { email: string }) {
+function SuccessState({ email, onRetry }: { email: string; onRetry: () => void }) {
   return (
     <FadeIn delay={0.05}>
       <div className="space-y-8">
@@ -144,12 +138,9 @@ function SuccessState({ email }: { email: string }) {
             Back to sign in
           </Link>
           <span className="text-ink-meta">·</span>
-          <Link
-            href="/auth/forgot-password"
-            className="link"
-          >
+          <button type="button" onClick={onRetry} className="link">
             Try a different email
-          </Link>
+          </button>
         </div>
       </div>
     </FadeIn>

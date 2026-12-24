@@ -73,8 +73,6 @@ export function Reveal({
   );
 }
 
-export const RevealOnScroll = Reveal;
-
 /** Children that are StaggerItems rise one after another, 60ms apart. */
 export function Stagger({ children, className }: { children: React.ReactNode; className?: string }) {
   return <div className={cn("fx-stagger", className)}>{children}</div>;

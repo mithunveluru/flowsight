@@ -1,8 +1,8 @@
 "use client";
 
 import { TitleRow } from "@/components/layout/title-row";
-import { useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { AlertTriangle, ArrowRight, BarChart3, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { forecastEvidence } from "@/features/insights/evidence";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { TabPanel, Tabs } from "@/components/ui/tabs";
 import { analyticsApi } from "@/features/analytics/api";
+import { monthToDate, parseDate, wholeMonth } from "@/features/query-core";
 import type {
   ActivityBounds,
   AnalyticsOverview,
@@ -31,22 +32,10 @@ function formatINR(value: number, compact = false): string {
   return `₹${Number(value).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
 }
 
-function dateRange(preset: DateRangePreset): { from: string; to: string } {
-  const today = new Date();
-  const fmt = (d: Date) => d.toISOString().split("T")[0];
-  const to = fmt(today);
-
-  const from = new Date(today);
-  switch (preset) {
-    case "1M": from.setDate(1);                         break;
-    case "3M": from.setMonth(from.getMonth() - 2); from.setDate(1); break;
-    case "6M": from.setMonth(from.getMonth() - 5); from.setDate(1); break;
-    case "12M":from.setMonth(from.getMonth() - 11); from.setDate(1);break;
-  }
-  return { from: fmt(from), to };
-}
+const MONTHS_BACK: Record<DateRangePreset, number> = { "1M": 0, "3M": 2, "6M": 5, "12M": 11 };
 
 export default function AnalyticsPage() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   // deep links like ?from=&to= (from the CSV import banner)
   const customFrom = searchParams.get("from");
@@ -60,37 +49,43 @@ export default function AnalyticsPage() {
   const [loading, setLoading]   = useState(true);
   const [error,   setError]     = useState<string | null>(null);
 
-  const load = useCallback(async (p: DateRangePreset, overrideFrom?: string, overrideTo?: string) => {
+  const latest = useRef(0);
+
+  const load = useCallback(async () => {
+    const request = ++latest.current;
     setLoading(true);
     setError(null);
-    const { from, to } = overrideFrom && overrideTo
-      ? { from: overrideFrom, to: overrideTo }
-      : dateRange(p);
-    const months = p === "1M" ? 12 : p === "3M" ? 12 : p === "6M" ? 12 : 24;
+    const { from, to } = customFrom && customTo
+      ? { from: customFrom, to: customTo }
+      : monthToDate(new Date(), MONTHS_BACK[preset]);
     try {
       const [ov, tr, ab] = await Promise.all([
         analyticsApi.getOverview(from, to),
-        analyticsApi.getTrend(months),
+        analyticsApi.getTrend(preset === "12M" ? 24 : 12),
         analyticsApi.getActivityBounds(),
       ]);
+      // a newer range was picked while this one loaded
+      if (request !== latest.current) return;
       setOverview(ov);
       setTrend(tr);
       setBounds(ab);
     } catch (e) {
+      if (request !== latest.current) return;
       console.error("Analytics fetch failed", e);
       setError(e instanceof Error ? e.message : "Failed to load analytics data");
     } finally {
-      setLoading(false);
+      if (request === latest.current) setLoading(false);
     }
-  }, []);
+  }, [preset, customFrom, customTo]);
 
   useEffect(() => {
-    if (hasCustomRange) {
-      load(preset, customFrom!, customTo!);
-    } else {
-      load(preset);
-    }
-  }, [load, preset, hasCustomRange, customFrom, customTo]);
+    load();
+  }, [load]);
+
+  const choosePreset = (next: DateRangePreset) => {
+    setPreset(next);
+    if (hasCustomRange) router.replace("/dashboard/trends");
+  };
 
   const isEmpty = !loading && !error && overview && overview.transactionCount === 0;
 
@@ -103,11 +98,12 @@ export default function AnalyticsPage() {
     bounds.monthsWithActivity.length > 0;
 
   const body = error ? (
-    <ErrorState title="We could not load your overview" description={error} onRetry={() => load(preset)} />
+    <ErrorState title="We could not load your overview" description={error} onRetry={load} />
   ) : dataElsewhere ? (
     <DataElsewhereHint bounds={bounds!} />
   ) : isEmpty ? (
     <EmptyState
+      as="h2"
       icon={<BarChart3 />}
       title="Nothing to chart yet"
       description="Add a transaction, import a CSV, or scan a receipt to see your overview take shape."
@@ -142,7 +138,7 @@ export default function AnalyticsPage() {
 
       <div className="grid gap-sp-giant lg:grid-cols-2">
         <section className="glass rounded-lg p-sp-giant sm:p-sp-max">
-          <SectionHead title="Where your money went" lead={preset === "1M" ? "This month" : "Selected period"} />
+          <SectionHead title="Where your money went" lead={preset === "1M" && !hasCustomRange ? "This month" : "Selected period"} />
           <CategoryDonutChart overview={overview} loading={loading} />
         </section>
         <section className="glass rounded-lg p-sp-giant sm:p-sp-max">
@@ -160,7 +156,7 @@ export default function AnalyticsPage() {
         description="How your money moves, where it goes, and the patterns behind it."
       />
 
-      <Tabs items={PRESETS} value={preset} onValueChange={setPreset} label="Date range" idPrefix="range" />
+      <Tabs items={PRESETS} value={preset} onValueChange={choosePreset} label="Date range" idPrefix="range" />
 
       {hasCustomRange && customFrom && customTo && <CustomRangeBanner from={customFrom} to={customTo} />}
 
@@ -280,10 +276,8 @@ function DataElsewhereHint({ bounds }: { bounds: ActivityBounds }) {
   // monthsWithActivity is "YYYY-MM" newest first
   const mostRecent = bounds.monthsWithActivity[0];
   const [yr, mo] = mostRecent.split("-").map(Number);
-  const monthStart = new Date(yr, mo - 1, 1);
-  const monthEnd   = new Date(yr, mo, 0); // last day of month
-  const fmt = (d: Date) => d.toISOString().split("T")[0];
-  const label = monthStart.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+  const { from, to } = wholeMonth(yr, mo - 1);
+  const label = parseDate(from).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
 
   return (
     <Surface tone="tint" className="p-sp-max">
@@ -296,7 +290,7 @@ function DataElsewhereHint({ bounds }: { bounds: ActivityBounds }) {
         <span className="font-medium text-ink">{label}</span>.
       </p>
       <Button asChild className="mt-sp-giant">
-        <Link href={`/dashboard/trends?from=${fmt(monthStart)}&to=${fmt(monthEnd)}`}>
+        <Link href={`/dashboard/trends?from=${from}&to=${to}`}>
           View {label} <ArrowRight aria-hidden="true" />
         </Link>
       </Button>
@@ -307,7 +301,7 @@ function DataElsewhereHint({ bounds }: { bounds: ActivityBounds }) {
 // shown when the page was opened with explicit ?from=&to= params
 function CustomRangeBanner({ from, to }: { from: string; to: string }) {
   const fmt = (iso: string) =>
-    new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+    parseDate(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
   return (
     <div className="flex flex-wrap items-center justify-between gap-sp-xl glass rounded-lg px-sp-wide py-sp-xl text-sm">
       <span className="text-ink-meta">

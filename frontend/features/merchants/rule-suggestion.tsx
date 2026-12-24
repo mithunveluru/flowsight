@@ -7,6 +7,7 @@ import { useAnnounce } from "@/components/ui/announcer";
 import { ApiError } from "@/lib/api";
 import { CATEGORY_META } from "@/features/transactions/types";
 import { formatMoney } from "@/features/transactions/currency";
+import { parseDate } from "@/features/query-core";
 import { useApplyRule, usePreviewRule } from "./hooks";
 import type { MerchantRuleSuggestion } from "./types";
 
@@ -114,7 +115,7 @@ export function RuleSuggestionCard({
                   <span className="min-w-0 truncate text-foreground">
                     {s.merchant ?? "Unknown merchant"}
                     <span className="ml-2 text-muted-foreground">
-                      {new Date(s.transactionDate).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
+                      {parseDate(s.transactionDate).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
                       {s.category && ` · ${CATEGORY_META[s.category].label}`}
                     </span>
                   </span>
