@@ -29,8 +29,6 @@ public class AuditLogService {
     public static final String ACTION_USER_REGISTERED      = "USER_REGISTERED";
     public static final String ACTION_USER_LOGIN           = "USER_LOGIN";
     public static final String ACTION_USER_LOGIN_FAILED    = "USER_LOGIN_FAILED";
-    public static final String ACTION_TRANSACTION_CREATED  = "TRANSACTION_CREATED";
-    public static final String ACTION_TRANSACTION_DELETED  = "TRANSACTION_DELETED";
     public static final String ACTION_CSV_IMPORTED         = "CSV_IMPORTED";
     public static final String ACTION_RECEIPT_UPLOADED     = "RECEIPT_UPLOADED";
     public static final String ACTION_RECEIPT_CONFIRMED    = "RECEIPT_CONFIRMED";

@@ -160,11 +160,6 @@ application:
         enabled: ${ML_NARRATIVE_ENABLED:false}
         shadow: ${ML_NARRATIVE_SHADOW:false}
         timeout: ${ML_NARRATIVE_TIMEOUT:400ms}
-  receipt:
-    # Default quota assigned to brand-new users for OCR receipt processing.
-    # Admins can override per user (custom limit or unlimited) via /api/v1/admin/quota.
-    # The value is read once at startup; per-user limits are stored in users.receipt_limit.
-    default-limit: ${RECEIPT_DEFAULT_LIMIT:50}
   email:
     # Which EmailService implementation is active: gmail, brevo, or resend.
     # Business logic is provider-agnostic; swap here without code changes.
