@@ -4,6 +4,7 @@ import {
   PlusCircle,
   Sparkles,
   ExternalLink,
+  LogOut,
   X,
   Minus,
   Square,
@@ -13,6 +14,7 @@ import {
 import { TabUnderline, useTabUnderline } from "@/components/motion/tab-underline";
 import { tabClass } from "@/components/ui/tabs";
 import { cn } from "~/lib/utils";
+import { signOut } from "~/api/auth";
 import { hideWindow, openWorkspace } from "~/lib/tauri";
 import { useWindowMode, minimizeWindow, toggleMaximize } from "~/lib/window-mode";
 import { useDensity } from "~/lib/density";
@@ -83,6 +85,9 @@ export function TitleBar({
         <div className="no-drag flex items-center gap-0.5">
           <WinButton title="Open full workspace" onClick={() => void openWorkspace()}>
             <ExternalLink className="h-3.5 w-3.5" strokeWidth={2} />
+          </WinButton>
+          <WinButton title="Sign out" onClick={signOut}>
+            <LogOut className="h-3.5 w-3.5" strokeWidth={2} />
           </WinButton>
           <WinButton
             title={expanded ? "Collapse to widget" : "Expand window"}

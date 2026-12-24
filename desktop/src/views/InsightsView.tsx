@@ -1,7 +1,7 @@
 import { Sparkles, TrendingDown, Lightbulb, ShieldAlert } from "lucide-react";
 import { CountUp, FadeIn } from "@/components/motion/primitives";
 import { Button } from "@/components/ui/button";
-import { EmptyState, Skeleton } from "@/components/ui/states";
+import { EmptyState, ErrorState, Skeleton } from "@/components/ui/states";
 import {
   SignalCard,
   SignalSectionHeader,
@@ -13,33 +13,28 @@ import type { InsightsResponse } from "@/features/insights/types";
 import type { LeakDetectionResponse } from "@/features/leaks/types";
 import { insightsApi } from "~/api/insights";
 import { leaksApi } from "~/api/leaks";
+import { bumpRefresh } from "~/lib/refresh";
+import { settleAll } from "~/lib/settle";
 import { useAsync } from "~/lib/useAsync";
 import { useDensity } from "~/lib/density";
 import { cn } from "~/lib/utils";
 import { formatINR } from "~/lib/format";
 import { openWorkspace } from "~/lib/tauri";
+import { StaleNotice } from "~/components/ui";
 
 interface InsightsData {
   insights: InsightsResponse | null;
   leaks: LeakDetectionResponse | null;
 }
 
-async function settle<T>(p: Promise<T>): Promise<T | null> {
-  try {
-    return await p;
-  } catch {
-    return null;
-  }
-}
-
 async function load(): Promise<InsightsData> {
-  const [insights, leaks] = await Promise.all([settle(insightsApi.get()), settle(leaksApi.detect())]);
+  const [insights, leaks] = await settleAll([insightsApi.get(), leaksApi.detect()]);
   return { insights, leaks };
 }
 
 export function InsightsView() {
   const density = useDensity();
-  const { data, loading } = useAsync(load, []);
+  const { data, error, loading } = useAsync(load, []);
   const listCls = density === "large" ? "grid grid-cols-2 gap-3" : "space-y-3";
 
   if (loading && !data) {
@@ -52,7 +47,9 @@ export function InsightsView() {
       </div>
     );
   }
-  if (!data) return null;
+  if (!data) {
+    return <ErrorState title="FlowSight did not load" error={error} description="Check your connection and that the server is running." onRetry={bumpRefresh} className="m-4" />;
+  }
 
   const patterns = data.insights?.profile.patterns ?? [];
   const recommendations = data.insights?.recommendations ?? [];
@@ -60,7 +57,11 @@ export function InsightsView() {
   const monthlySaving = data.insights?.totalPotentialMonthlySaving ?? 0;
   const annualSaving = data.insights?.totalPotentialAnnualSaving ?? 0;
 
+  const missing = !data.insights ? "Patterns and recommendations" : !data.leaks ? "Money drains" : null;
   const nothing = patterns.length === 0 && recommendations.length === 0 && leaks.length === 0;
+  if (nothing && missing) {
+    return <ErrorState title={`${missing} did not load`} description="Try again in a moment." onRetry={bumpRefresh} className="m-4" />;
+  }
   if (nothing) {
     return (
       <EmptyState
@@ -79,6 +80,11 @@ export function InsightsView() {
 
   return (
     <div>
+      {error ? (
+        <StaleNotice />
+      ) : (
+        missing && <p role="status" className="bg-caution-soft px-4 py-2 text-xs text-caution">{missing} did not load.</p>
+      )}
       {(monthlySaving > 0 || annualSaving > 0) && (
         <FadeIn>
           <section className="bg-band-blue px-4 py-5 md:px-5">

@@ -14,7 +14,7 @@ single source of truth; no business logic is duplicated here.
   clipboard paste → OCR → review → save).
 - **Insights** — behavioral patterns, leak alerts, recommendations.
 - **Desktop** — system tray, global shortcut (`Cmd/Ctrl+Shift+Space`), frameless
-  popup, hide-on-blur, native notifications for new high-priority signals,
+  popup, native notifications for new high-priority signals,
   auto-refresh on focus + background sync.
 
 ## Architecture
@@ -26,11 +26,12 @@ single source of truth; no business logic is duplicated here.
   backend endpoints the web app uses.
 - `src/lib/api.ts` — token-aware fetch client (mirrors the web app's), JWT from
   the Tauri store rather than browser localStorage.
-- `src-tauri/` — Rust shell: window, tray, global shortcut, hide-on-blur, and
+- `src-tauri/` — Rust shell: window, tray, global shortcut, and
   two app commands (`hide_window`, `open_workspace`).
 
 The companion authenticates with the same `POST /api/v1/auth/login` and stores
-its JWT via `tauri-plugin-store`.
+its JWT via `tauri-plugin-store`. Sign out from the title bar; that also revokes
+the session on the server.
 
 ## Prerequisites (one-time)
 
@@ -54,12 +55,20 @@ the Microsoft C++ Build Tools + WebView2 (preinstalled on Win 11).
 
 ```bash
 cd desktop
-npm install          # JS deps (already done if you cloned with node_modules)
+npm install          # JS deps
+npm --prefix ../frontend install   # the shared components resolve their packages there
 npm run tauri:dev    # launches the native window with hot reload
 ```
 
 The backend must be running (the web stack via `docker compose up`). The API
 base defaults to `http://localhost:8080`; override with `VITE_API_URL`.
+
+"Open Full Workspace" opens `http://localhost:3007/dashboard`. To point an
+installed build at another address, set the full URL when building:
+
+```bash
+FLOWSIGHT_WORKSPACE_URL=https://example.com/dashboard npm run tauri:build
+```
 
 > The backend CORS allow-list already includes the Tauri origins
 > (`tauri://localhost`, `http://tauri.localhost`) and the dev server

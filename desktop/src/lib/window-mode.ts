@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { invoke } from "@tauri-apps/api/core";
 
-// Widget   — compact always-on-top launcher (hides on blur in release).
+// Widget   — compact always-on-top launcher (hidden with Esc or the global shortcut).
 // Expanded — a normal resizable desktop app window (taskbar, maximize, snap).
 export type WindowMode = "widget" | "expanded";
 

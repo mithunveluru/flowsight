@@ -1,5 +1,5 @@
 // FlowSight desktop companion (Tauri 2 shell): frameless window, tray, global shortcut.
-// Widget mode is compact and hides on blur; Expanded is a normal window. Logic stays in the backend.
+// Widget mode is compact and stays on top; Expanded is a normal window. Logic stays in the backend.
 
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
@@ -8,7 +8,11 @@ use tauri::{
 };
 use tauri_runtime::ResizeDirection;
 
-const WORKSPACE_URL: &str = "http://localhost:3007/dashboard";
+// Address of the web app, fixed at build time with FLOWSIGHT_WORKSPACE_URL.
+const WORKSPACE_URL: &str = match option_env!("FLOWSIGHT_WORKSPACE_URL") {
+    Some(url) => url,
+    None => "http://localhost:3007/dashboard",
+};
 
 /// Bring the popup to the foreground, centered on the active monitor.
 fn show_and_focus(app: &AppHandle) {

@@ -1,7 +1,7 @@
 import { ArrowUpRight, Sparkles, Wallet, Plus, ScanLine } from "lucide-react";
 import { FadeIn, StaggerContainer, StaggerItem } from "@/components/motion/primitives";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/states";
+import { ErrorState, Skeleton } from "@/components/ui/states";
 import {
   SignalCard,
   SignalDot,
@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/signals";
 import type { FlexibilityScore } from "@/features/simulation/types";
 import type { AnalyticsOverview } from "@/features/analytics/types";
+import { formatMoney } from "@/features/transactions/currency";
 import type { Transaction } from "@/features/transactions/types";
 import type { InsightsResponse } from "@/features/insights/types";
 import type { LeakDetectionResponse } from "@/features/leaks/types";
@@ -19,47 +20,43 @@ import { analyticsApi } from "~/api/analytics";
 import { transactionApi } from "~/api/transactions";
 import { insightsApi } from "~/api/insights";
 import { leaksApi } from "~/api/leaks";
+import { bumpRefresh } from "~/lib/refresh";
+import { settleAll } from "~/lib/settle";
 import { useAsync } from "~/lib/useAsync";
 import { useDensity } from "~/lib/density";
 import { formatINR, formatShortDate, todayISO, weekStartISO } from "~/lib/format";
 import { ScoreGauge } from "~/components/ScoreGauge";
+import { StaleNotice } from "~/components/ui";
 import type { ViewKey } from "~/components/TitleBar";
 import type { CaptureTab } from "~/views/CaptureView";
 
+// A null part did not load.
 interface OverviewData {
   flexibility: FlexibilityScore | null;
   today: AnalyticsOverview | null;
   week: AnalyticsOverview | null;
-  recent: Transaction[];
+  recent: Transaction[] | null;
   insights: InsightsResponse | null;
   leaks: LeakDetectionResponse | null;
 }
 
 const SEV_RANK: Record<Severity, number> = { HIGH: 0, MEDIUM: 1, LOW: 2 };
 
-async function settle<T>(p: Promise<T>): Promise<T | null> {
-  try {
-    return await p;
-  } catch {
-    return null;
-  }
-}
-
 async function loadOverview(): Promise<OverviewData> {
   const today = todayISO();
-  const [flexibility, todayO, weekO, recentPage, insights, leaks] = await Promise.all([
-    settle(flexibilityApi.current()),
-    settle(analyticsApi.overview(today, today)),
-    settle(analyticsApi.overview(weekStartISO(), today)),
-    settle(transactionApi.recent(6)),
-    settle(insightsApi.get()),
-    settle(leaksApi.detect()),
+  const [flexibility, todayO, weekO, recentPage, insights, leaks] = await settleAll([
+    flexibilityApi.current(),
+    analyticsApi.overview(today, today),
+    analyticsApi.overview(weekStartISO(), today),
+    transactionApi.recent(6),
+    insightsApi.get(),
+    leaksApi.detect(),
   ]);
   return {
     flexibility,
     today: todayO,
     week: weekO,
-    recent: recentPage?.content ?? [],
+    recent: recentPage?.content ?? null,
     insights,
     leaks,
   };
@@ -102,16 +99,45 @@ interface OverviewProps {
 
 export function OverviewView({ onNavigate, onCapture }: OverviewProps) {
   const density = useDensity();
-  const { data, loading } = useAsync(loadOverview, []);
+  const { data, error, loading } = useAsync(loadOverview, []);
 
   if (loading && !data) return <OverviewSkeleton />;
-  if (!data) return null;
+  if (!data) {
+    return <ErrorState title="FlowSight did not load" error={error} description="Check your connection and that the server is running." onRetry={bumpRefresh} className="m-4" />;
+  }
 
   const signals = buildSignals(data);
 
-  if (density === "compact") return <CompactOverview data={data} signals={signals} onNavigate={onNavigate} onCapture={onCapture} />;
-  if (density === "large") return <LargeOverview data={data} signals={signals} onNavigate={onNavigate} onCapture={onCapture} />;
-  return <MediumOverview data={data} signals={signals} onNavigate={onNavigate} onCapture={onCapture} />;
+  const Layout = density === "compact" ? CompactOverview : density === "large" ? LargeOverview : MediumOverview;
+
+  return (
+    <>
+      {error && <StaleNotice />}
+      <Layout data={data} signals={signals} onNavigate={onNavigate} onCapture={onCapture} />
+    </>
+  );
+}
+
+const signalsLoaded = (d: OverviewData) => d.insights != null && d.leaks != null;
+
+const spendText = (o: AnalyticsOverview | null) => (o ? formatINR(o.totalSpend, { compact: true }) : "Not loaded");
+
+function BreathingRoom({ flexibility, size }: { flexibility: FlexibilityScore | null; size?: number }) {
+  if (flexibility) return <ScoreGauge score={flexibility.currentScore} tier={flexibility.currentTier} size={size} />;
+  const px = size ?? 96;
+  return (
+    <span aria-hidden="true" className="flex shrink-0 items-center justify-center rounded-full border border-dashed border-input text-ink-meta" style={{ width: px, height: px }}>
+      ?
+    </span>
+  );
+}
+
+function NoSignals({ loaded, children }: { loaded: boolean; children: React.ReactNode }) {
+  return loaded ? (
+    <InsightCallout tone="signal">{children}</InsightCallout>
+  ) : (
+    <p className="py-2 text-xs text-warning">Some checks did not load, so there may be more to see here.</p>
+  );
 }
 
 // COMPACT: widget. Score band, today's spend, quick actions, top 2 signals. Nothing
@@ -128,18 +154,14 @@ function CompactOverview({
       <FadeIn>
         <section className="bg-band-blue px-4 py-4">
           <div className="flex items-center gap-4">
-            {data.flexibility ? (
-              <ScoreGauge score={data.flexibility.currentScore} tier={data.flexibility.currentTier} size={72} />
-            ) : (
-              <Skeleton className="h-[72px] w-[72px] rounded-full" />
-            )}
+            <BreathingRoom flexibility={data.flexibility} size={72} />
             <div className="min-w-0 flex-1">
               <p className="text-xs font-medium text-ink">Breathing room</p>
               <p className="mt-1 line-clamp-2 text-xs text-ink-body">
-                {data.flexibility?.explanation ?? "Add some income and spending to see this."}
+                {data.flexibility?.explanation ?? "Your score did not load."}
               </p>
               <p className="mt-1.5 text-xs text-ink-meta">
-                Today <span className="font-medium text-ink">{formatINR(data.today?.totalSpend ?? 0, { compact: true })}</span>
+                Today <span className="font-medium text-ink">{spendText(data.today)}</span>
               </p>
             </div>
           </div>
@@ -161,7 +183,7 @@ function CompactOverview({
             }
           />
           {top.length === 0 ? (
-            <InsightCallout tone="signal">All steady. Nothing needs your attention right now.</InsightCallout>
+            <NoSignals loaded={signalsLoaded(data)}>All steady. Nothing needs your attention right now.</NoSignals>
           ) : (
             <div className="divide-y divide-border">
               {top.map((s) => (
@@ -191,8 +213,8 @@ function MediumOverview({
       <ScoreBand data={data} />
       <div className="space-y-6 px-4 py-5">
         <QuickActions onCapture={onCapture} />
-        <SignalsSection signals={signals.slice(0, 3)} onNavigate={onNavigate} />
-        <RecentSection recent={data.recent.slice(0, 3)} onCapture={onCapture} />
+        <SignalsSection signals={signals.slice(0, 3)} loaded={signalsLoaded(data)} onNavigate={onNavigate} />
+        <RecentSection recent={data.recent && data.recent.slice(0, 3)} onCapture={onCapture} />
       </div>
     </div>
   );
@@ -211,9 +233,9 @@ function LargeOverview({
       <div className="grid grid-cols-2 gap-6 px-5 py-5">
         <div className="space-y-6">
           <QuickActions onCapture={onCapture} />
-          <RecentSection recent={data.recent.slice(0, 6)} onCapture={onCapture} />
+          <RecentSection recent={data.recent && data.recent.slice(0, 6)} onCapture={onCapture} />
         </div>
-        <SignalsSection signals={signals.slice(0, 5)} onNavigate={onNavigate} />
+        <SignalsSection signals={signals.slice(0, 5)} loaded={signalsLoaded(data)} onNavigate={onNavigate} />
       </div>
     </div>
   );
@@ -226,27 +248,23 @@ function ScoreBand({ data }: { data: OverviewData }) {
     <FadeIn>
       <section className="bg-band-blue px-4 py-5 md:px-5">
         <div className="flex items-center gap-4">
-          {flexibility ? (
-            <ScoreGauge score={flexibility.currentScore} tier={flexibility.currentTier} />
-          ) : (
-            <Skeleton className="h-24 w-24 rounded-full" />
-          )}
+          <BreathingRoom flexibility={flexibility} />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium text-ink">Breathing room</p>
             <p className="mt-1 text-xs text-ink-body">
-              {flexibility?.explanation ?? "Add income and spending to see this."}
+              {flexibility?.explanation ?? "Your score did not load."}
             </p>
           </div>
         </div>
         <StaggerContainer className="mt-5 grid grid-cols-3 gap-4">
           <StaggerItem>
-            <Stat label="Today" value={formatINR(data.today?.totalSpend ?? 0, { compact: true })} />
+            <Stat label="Today" value={spendText(data.today)} />
           </StaggerItem>
           <StaggerItem>
-            <Stat label="This week" value={formatINR(data.week?.totalSpend ?? 0, { compact: true })} />
+            <Stat label="This week" value={spendText(data.week)} />
           </StaggerItem>
           <StaggerItem>
-            <Stat label="Entries this week" value={String(data.week?.transactionCount ?? 0)} />
+            <Stat label="Entries this week" value={data.week ? String(data.week.transactionCount) : "Not loaded"} />
           </StaggerItem>
         </StaggerContainer>
         {topCategory && (
@@ -285,9 +303,11 @@ function QuickActions({ onCapture }: { onCapture: (tab: CaptureTab) => void }) {
 
 function SignalsSection({
   signals,
+  loaded,
   onNavigate,
 }: {
   signals: OverviewSignal[];
+  loaded: boolean;
   onNavigate: (v: ViewKey) => void;
 }) {
   return (
@@ -304,9 +324,7 @@ function SignalsSection({
         }
       />
       {signals.length === 0 ? (
-        <InsightCallout tone="signal">
-          Nothing needs your attention right now. Your spending looks steady.
-        </InsightCallout>
+        <NoSignals loaded={loaded}>Nothing needs your attention right now. Your spending looks steady.</NoSignals>
       ) : (
         <div className="space-y-3">
           {signals.map((s) => (
@@ -331,7 +349,7 @@ function RecentSection({
   recent,
   onCapture,
 }: {
-  recent: Transaction[];
+  recent: Transaction[] | null;
   onCapture: (tab: CaptureTab) => void;
 }) {
   return (
@@ -347,7 +365,9 @@ function RecentSection({
         }
       />
       <div className="divide-y divide-border">
-        {recent.length === 0 ? (
+        {!recent ? (
+          <p className="py-5 text-center text-xs text-warning">Recent activity did not load.</p>
+        ) : recent.length === 0 ? (
           <p className="py-5 text-center text-xs text-ink-meta">No transactions yet.</p>
         ) : (
           recent.map((t) => <TransactionRow key={t.id} t={t} />)
@@ -371,7 +391,7 @@ function TransactionRow({ t }: { t: Transaction }) {
       </div>
       <span className="shrink-0 text-xs font-medium tabular-nums text-ink">
         {debit ? "-" : "+"}
-        {formatINR(t.amount)}
+        {formatMoney(t.amount, t.currency)}
       </span>
     </div>
   );

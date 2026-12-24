@@ -8,9 +8,7 @@ import {
   Loader2,
   CheckCircle2,
 } from "lucide-react";
-import { AnimatedSwitch } from "@/components/motion/primitives";
-import { TabUnderline, useTabUnderline } from "@/components/motion/tab-underline";
-import { tabClass } from "@/components/ui/tabs";
+import { TabPanel, Tabs } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Field, FieldControl } from "@/components/ui/field";
 import { ConfidenceBadge } from "@/components/ui/signals";
@@ -19,6 +17,7 @@ import {
   type TransactionCategory,
 } from "@/features/transactions/types";
 import type { Receipt } from "@/features/receipts/types";
+import { DEFAULT_CURRENCY, normalizeCurrency } from "@/features/transactions/currency";
 import { cn } from "~/lib/utils";
 import { useDensity } from "~/lib/density";
 import { ApiError } from "~/lib/api";
@@ -31,10 +30,21 @@ import { formatINR, todayISO } from "~/lib/format";
 
 export type CaptureTab = "transaction" | "receipt";
 
-export function CaptureView({ initialTab = "transaction" }: { initialTab?: CaptureTab }) {
+const TABS = [
+  { value: "transaction" as const, label: <TabLabel icon={<PlusCircle className="h-4 w-4" />}>Transaction</TabLabel> },
+  { value: "receipt" as const, label: <TabLabel icon={<ReceiptIcon className="h-4 w-4" />}>Receipt</TabLabel> },
+];
+
+export function CaptureView({
+  active,
+  tab,
+  onTabChange,
+}: {
+  active: boolean;
+  tab: CaptureTab;
+  onTabChange: (tab: CaptureTab) => void;
+}) {
   const density = useDensity();
-  const [tab, setTab] = useState<CaptureTab>(initialTab);
-  const { ref, geometry } = useTabUnderline<HTMLDivElement>(tab);
   return (
     <div
       className={cn(
@@ -42,45 +52,23 @@ export function CaptureView({ initialTab = "transaction" }: { initialTab?: Captu
         density === "large" && "mx-auto w-full max-w-xl"
       )}
     >
-      <div ref={ref} role="tablist" aria-label="Add" className="relative mb-4 flex border-b border-border">
-        <SubTab active={tab === "transaction"} onClick={() => setTab("transaction")} icon={<PlusCircle className="h-4 w-4" />}>
-          Transaction
-        </SubTab>
-        <SubTab active={tab === "receipt"} onClick={() => setTab("receipt")} icon={<ReceiptIcon className="h-4 w-4" />}>
-          Receipt
-        </SubTab>
-        {geometry && <TabUnderline x={geometry.x} width={geometry.width} />}
-      </div>
-      <AnimatedSwitch viewKey={tab} className="flex-1">
-        {tab === "transaction" ? <QuickTxnForm /> : <ReceiptCapture />}
-      </AnimatedSwitch>
+      <Tabs items={TABS} value={tab} onValueChange={onTabChange} label="Add" idPrefix="capture" dense className="mb-4 shrink-0 border-b border-border" />
+      <TabPanel idPrefix="capture" value="transaction" active={tab === "transaction"} keepMounted className="flex-1">
+        <QuickTxnForm active={active && tab === "transaction"} />
+      </TabPanel>
+      <TabPanel idPrefix="capture" value="receipt" active={tab === "receipt"} keepMounted className="flex-1">
+        <ReceiptCapture active={active && tab === "receipt"} />
+      </TabPanel>
     </div>
   );
 }
 
-function SubTab({
-  active,
-  onClick,
-  icon,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  icon: React.ReactNode;
-  children: React.ReactNode;
-}) {
+function TabLabel({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
   return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={active}
-      data-active={active}
-      onClick={onClick}
-      className={cn(tabClass(active, true), "no-drag")}
-    >
+    <span className="inline-flex items-center gap-1.5">
       {icon}
       {children}
-    </button>
+    </span>
   );
 }
 
@@ -113,12 +101,17 @@ function CategorySelect({
   );
 }
 
-function QuickTxnForm() {
+function QuickTxnForm({ active }: { active: boolean }) {
+  const merchantRef = useRef<HTMLInputElement>(null);
   const [merchant, setMerchant] = useState("");
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState<TransactionCategory | "">("");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (active) merchantRef.current?.focus();
+  }, [active]);
 
   const amountNum = Number(amount);
   const valid = merchant.trim().length > 0 && amount.trim().length > 0 && amountNum > 0;
@@ -157,7 +150,7 @@ function QuickTxnForm() {
         placeholder="e.g. Blue Tokai Coffee"
         value={merchant}
         onChange={(e) => setMerchant(e.target.value)}
-        autoFocus
+        inputRef={merchantRef}
       />
       <TextField
         label="Amount (₹)"
@@ -188,7 +181,7 @@ function QuickTxnForm() {
 
 type ReceiptStage = "idle" | "uploading" | "processing" | "review" | "blocked";
 
-function ReceiptCapture() {
+function ReceiptCapture({ active }: { active: boolean }) {
   const [stage, setStage] = useState<ReceiptStage>("idle");
   const [dragging, setDragging] = useState(false);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
@@ -198,6 +191,7 @@ function ReceiptCapture() {
   // Review form fields (prefilled from OCR extraction).
   const [merchant, setMerchant] = useState("");
   const [amount, setAmount] = useState("");
+  const [currency, setCurrency] = useState(DEFAULT_CURRENCY);
   const [date, setDate] = useState(todayISO());
   const [category, setCategory] = useState<TransactionCategory | "">("");
   const [confirming, setConfirming] = useState(false);
@@ -228,6 +222,7 @@ function ReceiptCapture() {
       const ex = done.extraction;
       setMerchant(ex?.merchant ?? "");
       setAmount(ex?.amount != null ? String(ex.amount) : "");
+      setCurrency(normalizeCurrency(ex?.currency ?? done.currency) ?? DEFAULT_CURRENCY);
       setDate(ex?.date ?? todayISO());
       setCategory("");
       setStage("review");
@@ -262,8 +257,10 @@ function ReceiptCapture() {
     }
   }
 
-  // Also accept a standard web paste (Ctrl/Cmd+V) of an image.
+  // Also accept a standard web paste (Ctrl/Cmd+V) of an image, but never over a receipt in progress.
+  const acceptsPaste = active && stage === "idle";
   useEffect(() => {
+    if (!acceptsPaste) return;
     const onPaste = (e: ClipboardEvent) => {
       const item = Array.from(e.clipboardData?.items ?? []).find((i) =>
         i.type.startsWith("image/")
@@ -277,7 +274,7 @@ function ReceiptCapture() {
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [acceptsPaste]);
 
   function reset() {
     setStage("idle");
@@ -298,6 +295,7 @@ function ReceiptCapture() {
       await receiptApi.confirm(receipt.id, {
         merchant: merchant.trim(),
         amount: amountNum,
+        currency,
         date,
         category: category || undefined,
       });
@@ -357,7 +355,7 @@ function ReceiptCapture() {
         )}
         <TextField label="Merchant" value={merchant} onChange={(e) => setMerchant(e.target.value)} />
         <TextField
-          label="Amount (₹)"
+          label={`Amount (${currency})`}
           type="number"
           min="0"
           step="0.01"
@@ -382,7 +380,8 @@ function ReceiptCapture() {
   // idle — drop zone
   return (
     <div className="flex h-full flex-col gap-3">
-      <div
+      <button
+        type="button"
         onDragOver={(e) => {
           e.preventDefault();
           setDragging(true);
@@ -401,10 +400,10 @@ function ReceiptCapture() {
         )}
       >
         <UploadCloud className={cn("h-7 w-7", dragging ? "text-primary" : "text-ink-meta")} />
-        <p className="text-sm font-medium text-ink">Drop a receipt</p>
-        <p className="text-xs text-ink-meta">or click to browse · paste with ⌘/Ctrl+V</p>
-        {errorMsg && <p role="alert" className="mt-1 text-xs text-warning">{errorMsg}</p>}
-      </div>
+        <span className="text-sm font-medium text-ink">Drop a receipt</span>
+        <span className="text-xs text-ink-meta">or click to browse · paste with ⌘/Ctrl+V</span>
+      </button>
+      {errorMsg && <p role="alert" className="text-center text-xs text-warning">{errorMsg}</p>}
       <Button variant="secondary" onClick={pasteFromClipboard} className="no-drag w-full">
         <Clipboard />
         Paste image from clipboard

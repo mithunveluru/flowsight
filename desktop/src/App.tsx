@@ -89,11 +89,16 @@ export default function App() {
         {mode === "expanded" && <ResizeHandles />}
         <TitleBar view={view} onChange={setView} />
         <main className="relative flex-1 overflow-y-auto">
-          <AnimatedSwitch viewKey={view} className="h-full">
-            {view === "overview" && <OverviewView onNavigate={setView} onCapture={goCapture} />}
-            {view === "capture" && <CaptureView initialTab={captureTab} />}
-            {view === "insights" && <InsightsView />}
-          </AnimatedSwitch>
+          {/* stays mounted so a half-filled form or receipt review survives a look at another view */}
+          <div hidden={view !== "capture"} className="h-full">
+            <CaptureView active={view === "capture"} tab={captureTab} onTabChange={setCaptureTab} />
+          </div>
+          {view !== "capture" && (
+            <AnimatedSwitch viewKey={view} className="h-full">
+              {view === "overview" && <OverviewView onNavigate={setView} onCapture={goCapture} />}
+              {view === "insights" && <InsightsView />}
+            </AnimatedSwitch>
+          )}
         </main>
         <Toaster />
       </div>
