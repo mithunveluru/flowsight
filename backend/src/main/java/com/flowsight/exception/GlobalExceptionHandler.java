@@ -2,6 +2,8 @@ package com.flowsight.exception;
 
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
+import org.hibernate.query.sqm.PathElementException;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.mapping.PropertyReferenceException;
 import org.springframework.http.HttpStatus;
@@ -91,14 +93,19 @@ public class GlobalExceptionHandler {
                 .build());
     }
 
-    // ?sort= naming a field that does not exist
-    @ExceptionHandler(PropertyReferenceException.class)
-    public ResponseEntity<ApiError> handleUnknownSort(PropertyReferenceException ex) {
+    // ?sort= naming a field that does not exist: Spring Data rejects it on derived queries, Hibernate on
+    // written ones. Our own query text is checked at startup, so only the request can cause this.
+    private static boolean isUnknownSort(Exception ex) {
+        Throwable cause = NestedExceptionUtils.getMostSpecificCause(ex);
+        return cause instanceof PropertyReferenceException || cause instanceof PathElementException;
+    }
+
+    private static ResponseEntity<ApiError> unknownSort() {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
             .body(ApiError.builder()
                 .status(400)
                 .error("Bad Request")
-                .message("Cannot sort by '" + ex.getPropertyName() + "'")
+                .message("Cannot sort by that field")
                 .timestamp(Instant.now())
                 .build());
     }
@@ -212,6 +219,7 @@ public class GlobalExceptionHandler {
                     .timestamp(Instant.now())
                     .build());
         }
+        if (isUnknownSort(ex)) return unknownSort();
         log.error("Unhandled exception", ex);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
             .body(ApiError.builder()

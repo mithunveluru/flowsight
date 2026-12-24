@@ -11,6 +11,7 @@ import com.flowsight.entity.Role;
 import com.flowsight.entity.TransactionType;
 import com.flowsight.entity.User;
 import com.flowsight.exception.FlowsightException;
+import com.flowsight.exception.GlobalExceptionHandler;
 import com.flowsight.exception.QuotaExceededException;
 import com.flowsight.repository.ReceiptRepository;
 import com.flowsight.repository.UserRepository;
@@ -19,6 +20,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
@@ -38,6 +41,7 @@ import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchException;
 
 // What the database has to hold when requests repeat or overlap.
 @SpringBootTest
@@ -142,6 +146,13 @@ class MoneyIntegrityIntegrationTest {
 
         assertThat(transactions.create(manual, user.getId()).getMerchant()).hasSizeLessThanOrEqualTo(255);
         assertThat(importCsv("Date,Description,Amount\n2026-01-05," + narration + ",-5\n").getImported()).isEqualTo(1);
+    }
+
+    @Test
+    void sortingByAnUnknownField_isABadRequest() {
+        Exception thrown = catchException(() -> transactions.list(user.getId(), null, null, null,
+            PageRequest.of(0, 5, Sort.by("nope"))));
+        assertThat(new GlobalExceptionHandler().handleGeneric(thrown).getStatusCode().value()).isEqualTo(400);
     }
 
     private GoalRequest goal(LocalDate targetDate) {
