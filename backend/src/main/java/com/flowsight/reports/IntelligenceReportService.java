@@ -8,56 +8,36 @@ import com.flowsight.entity.User;
 import com.flowsight.exception.FlowsightException;
 import com.flowsight.exception.ResourceNotFoundException;
 import com.flowsight.repository.ReportJobRepository;
-import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
-import org.springframework.scheduling.annotation.Async;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.TemporalAdjusters;
 import java.util.UUID;
 
-// Orchestrates intelligence-report generation: resolve range, persist job, async-generate, serve PDF.
+// Report jobs: resolve the range, queue the work, report status, serve the PDF.
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class IntelligenceReportService {
 
-    @Value("${application.storage.upload-dir:/tmp/flowsight-receipts}")
-    private String uploadDirRoot;
+    private static final Duration STALLED_AFTER = Duration.ofMinutes(15);
 
-    private Path reportsRoot;
+    private final ReportJobRepository reportJobRepository;
+    private final ReportGenerator     reportGenerator;
 
-    private final ReportJobRepository        reportJobRepository;
-    private final ReportAnalyticsAggregator  analyticsAggregator;
-    private final ReportInsightGenerator     insightGenerator;
-    private final PdfGenerationService       pdfGenerationService;
-
-    @PostConstruct
-    public void init() {
-        this.reportsRoot = Paths.get(uploadDirRoot, "..", "flowsight-reports")
-            .toAbsolutePath().normalize();
-        try {
-            Files.createDirectories(reportsRoot);
-            log.info("Intelligence-report storage initialized at: {}", reportsRoot);
-        } catch (IOException e) {
-            log.warn("Could not create reports directory {}: {}", reportsRoot, e.getMessage());
-        }
-    }
-
-    @Transactional
+    // Not transactional: the job must be committed before the background thread looks for it.
     public ReportJobResponse createJob(GenerateReportRequest request, User user) {
         DateRange range = resolveRange(request);
         ReportJob job = ReportJob.builder()
@@ -69,8 +49,7 @@ public class IntelligenceReportService {
             .build();
         ReportJob saved = reportJobRepository.save(job);
 
-        // kick off async generation
-        generateAsync(saved.getId());
+        reportGenerator.generate(saved.getId());
 
         return toResponse(saved);
     }
@@ -119,53 +98,11 @@ public class IntelligenceReportService {
         reportJobRepository.delete(job);
     }
 
-    @Async
-    public void generateAsync(UUID jobId) {
-        try {
-            generateInTransaction(jobId);
-        } catch (Exception e) {
-            log.warn("Report generation failed for job {}: {}", jobId, e.getMessage(), e);
-            markFailed(jobId, "The report could not be generated. Try again.");
-        }
-    }
-
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void generateInTransaction(UUID jobId) throws IOException {
-        ReportJob job = reportJobRepository.findById(jobId)
-            .orElseThrow(() -> new IllegalStateException("Job not found: " + jobId));
-
-        job.setStatus(ReportJobStatus.GENERATING);
-        reportJobRepository.save(job);
-
-        UUID userId = job.getUser().getId();
-        ReportData data = analyticsAggregator.aggregate(userId, job.getPeriodStart(), job.getPeriodEnd());
-        ReportInsightGenerator.ReportNarrative narrative = insightGenerator.generate(data);
-        byte[] pdf = pdfGenerationService.generate(data, narrative);
-
-        Path userDir = reportsRoot.resolve(userId.toString());
-        Files.createDirectories(userDir);
-        Path pdfPath = userDir.resolve(jobId + ".pdf");
-        Files.write(pdfPath, pdf);
-
-        job.setStatus(ReportJobStatus.READY);
-        job.setPdfPath(pdfPath.toString());
-        job.setPdfSizeBytes((long) pdf.length);
-        job.setCompletedAt(Instant.now());
-        reportJobRepository.save(job);
-
-        log.info("Generated intelligence report {} ({} bytes) for user {}",
-            jobId, pdf.length, userId);
-    }
-
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void markFailed(UUID jobId, String error) {
-        reportJobRepository.findById(jobId).ifPresent(job -> {
-            job.setStatus(ReportJobStatus.FAILED);
-            job.setErrorMessage(error != null && error.length() > 500
-                ? error.substring(0, 500) : error);
-            job.setCompletedAt(Instant.now());
-            reportJobRepository.save(job);
-        });
+    // A restart loses the background work; without this the job stays pending forever.
+    @Scheduled(fixedDelayString = "PT5M")
+    public void failStalled() {
+        int failed = reportJobRepository.failStalled(Instant.now().minus(STALLED_AFTER), Instant.now());
+        if (failed > 0) log.warn("Marked {} stalled reports as failed", failed);
     }
 
     private DateRange resolveRange(GenerateReportRequest request) {
