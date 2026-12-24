@@ -1,7 +1,9 @@
 package com.flowsight.dto.recurring;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Builder;
 import lombok.Data;
+import lombok.Getter;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -23,8 +25,12 @@ public class RecurringPatternResponse {
     private BigDecimal confidence;
     // Tier for UI badge: HIGH | MEDIUM | POSSIBLE
     private String    confidenceTier;
+    // named explicitly: Jackson drops the "is" from boolean getters and the clients read it
+    @Getter(onMethod_ = @JsonProperty("isCancellationCandidate"))
     private boolean   isCancellationCandidate;
+    @Getter(onMethod_ = @JsonProperty("isDismissed"))
     private boolean   isDismissed;
+    @Getter(onMethod_ = @JsonProperty("isUserConfirmed"))
     private boolean   isUserConfirmed;
     // Status for frontend badge: ACTIVE | DUE_SOON | OVERDUE | MISSED
     private String    status;

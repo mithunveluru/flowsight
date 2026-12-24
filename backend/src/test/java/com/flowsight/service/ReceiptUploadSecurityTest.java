@@ -122,4 +122,20 @@ class ReceiptUploadSecurityTest {
             .satisfies(e -> assertThat(((FlowsightException) e).getStatusCode())
                 .isEqualTo(HttpStatus.BAD_REQUEST.value()));
     }
+
+    @Test
+    void smallFileWithAHugeCanvas_isRejectedBeforeDecoding() throws Exception {
+        // header only: a PNG that claims 20000x20000
+        java.nio.ByteBuffer png = java.nio.ByteBuffer.allocate(33);
+        png.put(new byte[] {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A});
+        png.putInt(13).put("IHDR".getBytes()).putInt(20000).putInt(20000).put(new byte[] {1, 0, 0, 0, 0});
+        java.util.zip.CRC32 crc = new java.util.zip.CRC32();
+        crc.update(png.array(), 12, 17);
+        png.putInt((int) crc.getValue());
+
+        assertThatThrownBy(() -> receiptService.processReceipt(
+                new MockMultipartFile("file", "bomb.png", "image/png", png.array()), user))
+            .isInstanceOf(FlowsightException.class).hasMessageContaining("too many pixels");
+        verifyNoInteractions(images);
+    }
 }

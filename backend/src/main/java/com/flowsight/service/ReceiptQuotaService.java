@@ -12,8 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
 
-// Single authority for the receipt OCR quota. Check runs before any OCR;
-// the increment is an atomic UPDATE so concurrent uploads can't overshoot.
+// Single authority for the receipt OCR quota.
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -26,20 +25,22 @@ public class ReceiptQuotaService {
         if (user.isUnlimitedReceipts()) return;
         if (user.getReceiptsProcessed() < user.getReceiptLimit()) return;
 
-        throw new QuotaExceededException(String.format(
+        throw exhausted(user);
+    }
+
+    private static QuotaExceededException exhausted(User user) {
+        return new QuotaExceededException(String.format(
             "You've reached your receipt processing limit of %d. " +
             "Your existing receipts and analytics remain fully accessible — only new receipt OCR is blocked.",
             user.getReceiptLimit()
         ));
     }
 
-    // atomic increment; call after OCR ran (success or failure)
+    // Takes one receipt from the quota before OCR runs; a failed read still counts. The user object can
+    // be stale, so parallel uploads are decided by the UPDATE, not by requireQuotaAvailable.
     @Transactional
-    public void recordReceiptProcessed(UUID userId) {
-        int updated = userRepository.incrementReceiptsProcessed(userId);
-        if (updated != 1) {
-            log.warn("Receipt counter increment touched {} rows for user {}", updated, userId);
-        }
+    public void reserve(User user) {
+        if (userRepository.incrementReceiptsProcessed(user.getId()) != 1) throw exhausted(user);
     }
 
     public ReceiptQuotaInfo getQuota(UUID userId) {

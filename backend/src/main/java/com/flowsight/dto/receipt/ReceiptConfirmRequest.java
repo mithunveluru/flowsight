@@ -1,6 +1,7 @@
 package com.flowsight.dto.receipt;
 
 import com.flowsight.entity.TransactionCategory;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -22,6 +23,7 @@ public class ReceiptConfirmRequest {
 
     @NotNull(message = "Amount is required")
     @DecimalMin(value = "0.01", message = "Amount must be greater than zero")
+    @Digits(integer = 13, fraction = 4, message = "Invalid amount format")
     private BigDecimal amount;
 
     @NotNull(message = "Date is required")

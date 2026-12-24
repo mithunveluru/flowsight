@@ -552,12 +552,14 @@ class ReceiptConfirmTest {
     }
 
     @Test
-    void processReceipt_ocrFailure_stillRemovesTheStagedOriginal() throws Exception {
+    void processReceipt_ocrCrash_isAFailedReadAndRemovesTheStagedOriginal() throws Exception {
         stubStaging();
         when(extractionService.extract(any(), any(), any())).thenThrow(new RuntimeException("tesseract crashed"));
 
-        assertThatThrownBy(() -> service.processReceipt(pngUpload(), testUser)).isInstanceOf(RuntimeException.class);
+        ReceiptResponse response = service.processReceipt(pngUpload(), testUser);
 
+        assertThat(response.getStatus()).isEqualTo(ReceiptStatus.FAILED);
+        assertThat(response.getErrorMessage()).doesNotContain("tesseract crashed");
         verify(images).unstage(STAGED);
     }
 

@@ -27,12 +27,14 @@ import com.flowsight.ocr.ReceiptExtractionService;
 import com.flowsight.ocr.ReceiptParserService;
 import com.flowsight.repository.ReceiptRepository;
 import com.flowsight.repository.TransactionRepository;
+import com.flowsight.storage.ReceiptImageCompactor;
 import com.flowsight.storage.ReceiptImageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -63,6 +65,8 @@ public class ReceiptService {
         List.of("image/jpeg", "image/png", "image/webp", "image/tiff", "image/bmp");
 
     private static final int MERCHANT_COLUMN = 255;
+    private static final int FILE_NAME_COLUMN = 255;
+    private static final Duration STALLED_AFTER = Duration.ofMinutes(15);
     private static final BigDecimal FULL_CONFIDENCE = BigDecimal.ONE.setScale(4, RoundingMode.UNNECESSARY);
     // a category from the user's own rule: their earlier choice, but not reviewed for this row
     private static final BigDecimal RULE_CONFIDENCE = new BigDecimal("0.9500");
@@ -92,6 +96,7 @@ public class ReceiptService {
         quotaService.requireQuotaAvailable(user);
         rateLimiter.checkUploadAttempt(user.getId().toString());
         validateUpload(file);
+        quotaService.reserve(user);
 
         Receipt receipt = Receipt.builder()
             .user(user)
@@ -123,11 +128,12 @@ public class ReceiptService {
                 ReceiptExtractionService.context(user.getId(), receipt.getId()));
         } catch (OcrException e) {
             log.warn("OCR failed for receipt {}: {}", receipt.getId(), e.getMessage());
+        } catch (RuntimeException e) {
+            // still a failed read to the user, who can type the values in
+            log.error("OCR crashed for receipt {}", receipt.getId(), e);
         } finally {
             images.unstage(staged);
         }
-        // OCR ran; count it regardless of success
-        quotaService.recordReceiptProcessed(user.getId());
 
         // kept for failed reads too: the user types the values while looking at the image
         String imageKey = images.keep(file.getBytes(), user.getId(), receipt.getId()).orElse(null);
@@ -152,6 +158,13 @@ public class ReceiptService {
         receipt = receiptRepository.save(receipt);
         log.debug("Receipt {} extracted by {} decision={}", receipt.getId(), extraction.provider(), result.getDecision());
         return toResponse(receipt, result, null);
+    }
+
+    // A restart in the middle of OCR leaves the row open, and the client polls it forever.
+    @Scheduled(fixedDelayString = "PT5M")
+    public void failStalled() {
+        int failed = receiptRepository.failStalled(Instant.now().minus(STALLED_AFTER), Instant.now());
+        if (failed > 0) log.warn("Marked {} stalled receipts as failed", failed);
     }
 
     // Persist a user-reviewed OCR draft as a transaction. Idempotent: the receipt row is locked, so a
@@ -469,6 +482,12 @@ public class ReceiptService {
                 HttpStatus.UNSUPPORTED_MEDIA_TYPE
             );
         }
+        if (ReceiptImageCompactor.isTooLarge(file.getBytes())) {
+            throw new FlowsightException(
+                "Image has too many pixels. Use a photo of 50 megapixels or less.",
+                HttpStatus.BAD_REQUEST
+            );
+        }
     }
 
     // magic-byte sniff for the allowed formats
@@ -497,7 +516,8 @@ public class ReceiptService {
 
     private String sanitize(String filename) {
         if (filename == null) return "receipt.jpg";
-        return filename.replaceAll("[^a-zA-Z0-9._\\-]", "_");
+        String safe = filename.replaceAll("[^a-zA-Z0-9._\\-]", "_");
+        return safe.length() <= FILE_NAME_COLUMN ? safe : safe.substring(safe.length() - FILE_NAME_COLUMN);
     }
 
     private ReceiptResponse toResponse(Receipt receipt, OcrExtractionResult extraction, Transaction tx) {

@@ -17,9 +17,10 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     boolean existsByEmail(String email);
 
-    // Atomic increment of receipts_processed — safe under concurrent uploads.
+    // Takes one receipt from the quota, or updates nothing when it is used up. Safe under concurrent uploads.
     @Modifying
-    @Query("UPDATE User u SET u.receiptsProcessed = u.receiptsProcessed + 1 WHERE u.id = :userId")
+    @Query("UPDATE User u SET u.receiptsProcessed = u.receiptsProcessed + 1 "
+        + "WHERE u.id = :userId AND (u.unlimitedReceipts = true OR u.receiptsProcessed < u.receiptLimit)")
     int incrementReceiptsProcessed(@Param("userId") UUID userId);
 
     // Reset a user's receipt counter to 0.

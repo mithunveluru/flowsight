@@ -97,16 +97,26 @@ class ReceiptQuotaServiceTest {
             .isInstanceOf(QuotaExceededException.class);
     }
 
-    // recordReceiptProcessed
+    // reserve
 
     @Test
-    void recordProcessed_callsAtomicIncrement() {
-        UUID userId = UUID.randomUUID();
-        when(userRepository.incrementReceiptsProcessed(userId)).thenReturn(1);
+    void reserve_takesOneWhenTheUpdateSucceeds() {
+        User u = userWith(50, 49, false);
+        when(userRepository.incrementReceiptsProcessed(u.getId())).thenReturn(1);
 
-        quotaService.recordReceiptProcessed(userId);
+        quotaService.reserve(u);
 
-        verify(userRepository).incrementReceiptsProcessed(userId);
+        verify(userRepository).incrementReceiptsProcessed(u.getId());
+    }
+
+    @Test
+    void reserve_throwsWhenAnotherUploadTookTheLastOne() {
+        User u = userWith(50, 49, false);  // stale: the row is already at 50
+        when(userRepository.incrementReceiptsProcessed(u.getId())).thenReturn(0);
+
+        assertThatThrownBy(() -> quotaService.reserve(u))
+            .isInstanceOf(QuotaExceededException.class)
+            .hasMessageContaining("receipt processing limit of 50");
     }
 
     // getQuota
@@ -257,7 +267,7 @@ class ReceiptQuotaServiceTest {
     @Test
     void quotaCheckHappensBeforeOcr_neverCallsRepositoryIncrementWhenBlocked() {
         User u = userWith(50, 50, false);
-        // The contract: requireQuotaAvailable throws before we ever reach recordReceiptProcessed.
+        // The contract: requireQuotaAvailable throws before we ever reach reserve.
         assertThatThrownBy(() -> quotaService.requireQuotaAvailable(u))
             .isInstanceOf(QuotaExceededException.class);
         verify(userRepository, never()).incrementReceiptsProcessed(any());

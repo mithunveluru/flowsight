@@ -6,11 +6,13 @@ import com.flowsight.dto.goal.GoalResponse;
 import com.flowsight.entity.FinancialGoal;
 import com.flowsight.entity.GoalStatus;
 import com.flowsight.entity.User;
+import com.flowsight.exception.FlowsightException;
 import com.flowsight.exception.ResourceNotFoundException;
 import com.flowsight.repository.FinancialGoalRepository;
 import com.flowsight.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,6 +38,7 @@ public class GoalService {
 
     @Transactional
     public GoalResponse create(GoalRequest request, UUID userId) {
+        requireFuture(request.getTargetDate());
         User user = userRepository.findById(userId).orElseThrow();
 
         FinancialGoal goal = FinancialGoal.builder()
@@ -57,9 +60,11 @@ public class GoalService {
 
     @Transactional
     public GoalResponse update(UUID goalId, GoalRequest request, UUID userId) {
-        FinancialGoal goal = goalRepository.findByIdAndUserId(goalId, userId)
+        FinancialGoal goal = goalRepository.findByIdAndUserIdForUpdate(goalId, userId)
             .orElseThrow(() -> new ResourceNotFoundException("FinancialGoal", goalId));
 
+        // an overdue goal can still be renamed or topped up as long as its date is left alone
+        if (!request.getTargetDate().equals(goal.getTargetDate())) requireFuture(request.getTargetDate());
         goal.setName(request.getName().trim());
         goal.setTargetAmount(request.getTargetAmount().setScale(2, RoundingMode.HALF_UP));
         goal.setTargetDate(request.getTargetDate());
@@ -71,10 +76,16 @@ public class GoalService {
         return toResponse(goalRepository.save(goal));
     }
 
+    private static void requireFuture(LocalDate targetDate) {
+        if (!targetDate.isAfter(LocalDate.now())) {
+            throw new FlowsightException("Target date must be in the future", HttpStatus.BAD_REQUEST);
+        }
+    }
+
     // add to the current progress
     @Transactional
     public GoalResponse contribute(UUID goalId, GoalContributionRequest request, UUID userId) {
-        FinancialGoal goal = goalRepository.findByIdAndUserId(goalId, userId)
+        FinancialGoal goal = goalRepository.findByIdAndUserIdForUpdate(goalId, userId)
             .orElseThrow(() -> new ResourceNotFoundException("FinancialGoal", goalId));
 
         BigDecimal newAmount = goal.getCurrentAmount().add(request.getAmount())

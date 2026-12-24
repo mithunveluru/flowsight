@@ -70,6 +70,8 @@ public class RecurringDetectionService {
     @Transactional
     public List<RecurringPatternResponse> detectAndRefresh(UUID userId) {
         User user = userRepository.findById(userId).orElseThrow();
+        // delete-then-insert below: two open tabs rescanning at once would collide on the unique key
+        transactionRepository.lock("recurring:" + userId);
 
         LocalDate asOf = LocalDate.now();
         LocalDate from = asOf.minusMonths(LOOKBACK_MONTHS);

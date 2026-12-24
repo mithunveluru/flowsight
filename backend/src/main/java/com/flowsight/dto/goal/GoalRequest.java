@@ -17,12 +17,14 @@ public class GoalRequest {
 
     @NotNull(message = "Target amount is required")
     @DecimalMin(value = "0.01", message = "Target amount must be greater than zero")
+    @Digits(integer = 13, fraction = 2, message = "Amount is too large or has more than two decimals")
     private BigDecimal targetAmount;
 
     @NotNull(message = "Target date is required")
-    @Future(message = "Target date must be in the future")
     private LocalDate targetDate;
 
+    @DecimalMin(value = "0", message = "Saved amount cannot be negative")
+    @Digits(integer = 13, fraction = 2, message = "Amount is too large or has more than two decimals")
     private BigDecimal currentAmount;
 
     @Size(max = 50)

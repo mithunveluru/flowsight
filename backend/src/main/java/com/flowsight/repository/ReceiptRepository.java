@@ -45,18 +45,15 @@ public interface ReceiptRepository extends JpaRepository<Receipt, UUID> {
         """)
     int markImageDeleted(@Param("id") UUID id, @Param("now") Instant now);
 
-    // Receipt upload count for a specific calendar month — used for tier-limit checks.
-    @Query(value = """
-        SELECT COUNT(*) FROM receipts
-        WHERE user_id = :userId
-          AND EXTRACT(YEAR  FROM created_at) = :year
-          AND EXTRACT(MONTH FROM created_at) = :month
-        """, nativeQuery = true)
-    int countByUserIdAndCreatedAtMonth(
-        @Param("userId") UUID userId,
-        @Param("year") int year,
-        @Param("month") int month
-    );
+    @Transactional
+    @Modifying
+    @Query("""
+        UPDATE Receipt r SET r.status = com.flowsight.entity.ReceiptStatus.FAILED,
+            r.errorMessage = 'Reading this receipt was interrupted. Enter the values or upload it again.', r.updatedAt = :now
+        WHERE r.status IN (com.flowsight.entity.ReceiptStatus.PENDING, com.flowsight.entity.ReceiptStatus.PROCESSING)
+          AND r.createdAt < :cutoff
+        """)
+    int failStalled(@Param("cutoff") Instant cutoff, @Param("now") Instant now);
 
     @Query("SELECT e.filePath FROM Receipt e WHERE e.user.id = :userId AND e.filePath IS NOT NULL")
     List<String> findFilesByUserId(@Param("userId") UUID userId);

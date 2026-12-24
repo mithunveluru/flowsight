@@ -27,10 +27,28 @@ import java.util.Optional;
  */
 public final class ReceiptImageCompactor {
 
-    // far beyond any phone camera; a larger image is more likely a decompression bomb
-    private static final long MAX_SOURCE_PIXELS = 100_000_000L;
+    // Same limit as ml-service. Holds a 50 MP phone photo; a larger image under the upload limit is
+    // more likely a decompression bomb.
+    private static final long MAX_SOURCE_PIXELS = 50_000_000L;
 
     private ReceiptImageCompactor() {
+    }
+
+    /** Reads the header only. False for formats the JDK cannot read, which the OCR service checks itself. */
+    public static boolean isTooLarge(byte[] original) {
+        try (ImageInputStream in = ImageIO.createImageInputStream(new ByteArrayInputStream(original))) {
+            Iterator<ImageReader> readers = in == null ? null : ImageIO.getImageReaders(in);
+            if (readers == null || !readers.hasNext()) return false;
+            ImageReader reader = readers.next();
+            try {
+                reader.setInput(in, true, true);
+                return (long) reader.getWidth(0) * reader.getHeight(0) > MAX_SOURCE_PIXELS;
+            } finally {
+                reader.dispose();
+            }
+        } catch (IOException | RuntimeException e) {
+            return false;
+        }
     }
 
     /** Empty when the JDK cannot decode the image (e.g. WebP, CMYK JPEG) or it is implausibly large. */

@@ -3,6 +3,7 @@ package com.flowsight.exception;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.mapping.PropertyReferenceException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
+import java.sql.SQLException;
 import java.time.Instant;
 import java.util.List;
 
@@ -89,6 +91,18 @@ public class GlobalExceptionHandler {
                 .build());
     }
 
+    // ?sort= naming a field that does not exist
+    @ExceptionHandler(PropertyReferenceException.class)
+    public ResponseEntity<ApiError> handleUnknownSort(PropertyReferenceException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+            .body(ApiError.builder()
+                .status(400)
+                .error("Bad Request")
+                .message("Cannot sort by '" + ex.getPropertyName() + "'")
+                .timestamp(Instant.now())
+                .build());
+    }
+
     // malformed JSON body; generic so we never echo content
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ApiError> handleUnreadable(HttpMessageNotReadableException ex) {
@@ -145,6 +159,20 @@ public class GlobalExceptionHandler {
                     .status(409)
                     .error("Conflict")
                     .message("An account with this email already exists")
+                    .timestamp(Instant.now())
+                    .build());
+        }
+        // class 22: a value the column cannot hold; 23505: someone else created the same thing first
+        String state = ex.getMostSpecificCause() instanceof SQLException sql ? sql.getSQLState() : null;
+        if (state != null && (state.startsWith("22") || state.equals("23505"))) {
+            log.warn("Request rejected by the database: {}", state);
+            boolean conflict = state.equals("23505");
+            HttpStatus status = conflict ? HttpStatus.CONFLICT : HttpStatus.BAD_REQUEST;
+            return ResponseEntity.status(status)
+                .body(ApiError.builder()
+                    .status(status.value())
+                    .error(status.getReasonPhrase())
+                    .message(conflict ? "This already exists" : "A value is too long or too large")
                     .timestamp(Instant.now())
                     .build());
         }
