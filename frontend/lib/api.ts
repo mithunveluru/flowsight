@@ -1,4 +1,6 @@
+import type { AuthResponse } from "@/features/auth/types";
 import { useAuthStore } from "@/store/auth";
+import { createRefresher } from "./refresh";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
 
@@ -18,43 +20,35 @@ interface RequestOptions extends Omit<RequestInit, "body"> {
   auth?: boolean;
 }
 
-// Single-flight refresh: concurrent 401s share one /auth/refresh call so the
-// rotating token is only spent once (a second exchange of the same token is
-// treated as theft by the backend and revokes the session).
-let refreshInFlight: Promise<boolean> | null = null;
+type AuthSession = Pick<AuthResponse, "token" | "refreshToken" | "user">;
 
-async function tryRefresh(): Promise<boolean> {
-  if (!refreshInFlight) {
-    refreshInFlight = (async () => {
-      const { refreshToken, setAuth } = useAuthStore.getState();
-      if (!refreshToken) return false;
-      const res = await fetch(`${API_BASE}/api/v1/auth/refresh`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ refreshToken }),
-      });
-      // busy or down says nothing about the session: fail this request, stay signed in
-      if (res.status === 429 || res.status >= 500) {
-        throw new ApiError("The server is busy. Try again in a moment.", res.status);
-      }
-      if (!res.ok) return false;
-      try {
-        const data = (await res.json()) as {
-          token: string;
-          refreshToken: string;
-          user: Parameters<typeof setAuth>[2];
-        };
-        setAuth(data.token, data.refreshToken, data.user);
-        return true;
-      } catch {
-        return false;
-      }
-    })().finally(() => {
-      refreshInFlight = null;
-    });
-  }
-  return refreshInFlight;
-}
+const refreshTokenPost = (path: string, refreshToken: string) =>
+  fetch(`${API_BASE}/api/v1/auth/${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ refreshToken }),
+  });
+
+const tryRefresh = createRefresher<AuthSession>({
+  current: () => {
+    const { refreshToken, user } = useAuthStore.getState();
+    return { refreshToken, userId: user?.id };
+  },
+  reload: () => useAuthStore.persist.rehydrate(),
+  // navigator.locks is missing on plain-http origins; each tab is then on its own
+  lock: async (run) => (navigator.locks ? await navigator.locks.request("flowsight-auth-refresh", run) : run()),
+  exchange: async (refreshToken) => {
+    const res = await refreshTokenPost("refresh", refreshToken);
+    // busy or down says nothing about the session: fail this request, stay signed in
+    if (res.status === 429 || res.status >= 500) {
+      throw new ApiError("The server is busy. Try again in a moment.", res.status);
+    }
+    if (!res.ok) return null;
+    return res.json().catch(() => null) as Promise<AuthSession | null>;
+  },
+  save: (s) => useAuthStore.getState().setAuth(s.token, s.refreshToken, s.user),
+  discard: (s) => void refreshTokenPost("logout", s.refreshToken).catch(() => {}),
+});
 
 function logoutLocally() {
   useAuthStore.getState().clearAuth();
@@ -146,8 +140,20 @@ async function upload<T>(path: string, form: FormData): Promise<T> {
   return handle<T>(res, true);
 }
 
+// Reads a file with the same auth + refresh-and-retry behavior as request().
+async function download(path: string): Promise<{ blob: Blob; filename: string | null }> {
+  let res = await send(path, undefined, true, { method: "GET" });
+  if (res.status === 401 && (await tryRefresh())) {
+    res = await send(path, undefined, true, { method: "GET" });
+  }
+  if (!res.ok) return handle(res, true);
+  const disposition = res.headers.get("Content-Disposition") ?? "";
+  return { blob: await res.blob(), filename: disposition.match(/filename="?([^"]+)"?/)?.[1] ?? null };
+}
+
 export const api = {
   upload,
+  download,
 
   get: <T>(path: string, options?: Omit<RequestOptions, "body" | "method">) =>
     request<T>(path, { ...options, method: "GET" }),

@@ -1,4 +1,6 @@
-import { getToken, getRefreshToken, setTokens, forceLogout } from "~/lib/auth-store";
+import type { AuthResponse } from "@/features/auth/types";
+import { createRefresher } from "@/lib/refresh";
+import { getToken, setTokens, forceLogout, useAuth } from "~/lib/auth-store";
 
 // Same backend the web app uses — the backend stays the single source of truth.
 export const API_BASE =
@@ -20,34 +22,35 @@ interface RequestOptions extends Omit<RequestInit, "body"> {
   auth?: boolean;
 }
 
-// Single-flight refresh: concurrent 401s share one /auth/refresh call so the
-// rotating token is only spent once (reusing a spent token revokes the session).
-let refreshInFlight: Promise<boolean> | null = null;
+type AuthSession = Pick<AuthResponse, "token" | "refreshToken">;
 
-async function tryRefresh(): Promise<boolean> {
-  if (!refreshInFlight) {
-    refreshInFlight = (async () => {
-      const refreshToken = getRefreshToken();
-      if (!refreshToken) return false;
-      try {
-        const res = await fetch(`${API_BASE}/api/v1/auth/refresh`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ refreshToken }),
-        });
-        if (!res.ok) return false;
-        const data = (await res.json()) as { token: string; refreshToken: string };
-        await setTokens(data.token, data.refreshToken);
-        return true;
-      } catch {
-        return false;
-      }
-    })().finally(() => {
-      refreshInFlight = null;
-    });
-  }
-  return refreshInFlight;
-}
+export const refreshTokenPost = (path: "refresh" | "logout", refreshToken: string) =>
+  fetch(`${API_BASE}/api/v1/auth/${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ refreshToken }),
+  });
+
+const tryRefresh = createRefresher<AuthSession>({
+  current: () => {
+    const { refreshToken, user } = useAuth.getState();
+    return { refreshToken, userId: user?.id };
+  },
+  // one window owns the stored session, so there is no other holder to wait for or follow
+  reload: () => {},
+  lock: (run) => run(),
+  exchange: async (refreshToken) => {
+    const res = await refreshTokenPost("refresh", refreshToken);
+    // busy or down says nothing about the session: fail this request, stay signed in
+    if (res.status === 429 || res.status >= 500) {
+      throw new ApiError("The server is busy. Try again in a moment.", res.status);
+    }
+    if (!res.ok) return null;
+    return res.json().catch(() => null) as Promise<AuthSession | null>;
+  },
+  save: (s) => setTokens(s.token, s.refreshToken),
+  discard: (s) => void refreshTokenPost("logout", s.refreshToken).catch(() => {}),
+});
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { body, auth = true, ...rest } = options;

@@ -12,6 +12,14 @@ function authFile(): Promise<Store> {
   return storePromise;
 }
 
+// Writes run in order, so a sign-out can never be overtaken by an earlier token save.
+let writes: Promise<unknown> = Promise.resolve();
+function persist(write: (store: Store) => Promise<void>): Promise<void> {
+  const next = writes.catch(() => {}).then(async () => write(await authFile()));
+  writes = next;
+  return next;
+}
+
 interface AuthState {
   token: string | null;
   refreshToken: string | null;
@@ -42,32 +50,27 @@ export const useAuth = create<AuthState>((set) => ({
   },
 
   setAuth: async (token, refreshToken, user) => {
-    const store = await authFile();
-    await store.set("token", token);
-    await store.set("refreshToken", refreshToken);
-    await store.set("user", user);
     set({ token, refreshToken, user });
+    await persist(async (store) => {
+      await store.set("token", token);
+      await store.set("refreshToken", refreshToken);
+      await store.set("user", user);
+    });
   },
 
   clear: async () => {
-    try {
-      const store = await authFile();
+    set({ token: null, refreshToken: null, user: null });
+    await persist(async (store) => {
       await store.delete("token");
       await store.delete("refreshToken");
       await store.delete("user");
-    } finally {
-      set({ token: null, refreshToken: null, user: null });
-    }
+    });
   },
 }));
 
 // non-hook accessors for the API layer
 export function getToken(): string | null {
   return useAuth.getState().token;
-}
-
-export function getRefreshToken(): string | null {
-  return useAuth.getState().refreshToken;
 }
 
 export function setTokens(token: string, refreshToken: string): Promise<void> {

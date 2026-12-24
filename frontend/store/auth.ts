@@ -53,5 +53,9 @@ export const useAuthStore = create<AuthState>()(
   )
 );
 
-// Non-hook accessor — safe to call outside React components (e.g. lib/api.ts)
-export const getAuthToken = () => useAuthStore.getState().token;
+// Another tab signed in, out or rotated the tokens: follow it.
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (e) => {
+    if (e.key === useAuthStore.persist.getOptions().name) void useAuthStore.persist.rehydrate();
+  });
+}
