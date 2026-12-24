@@ -19,6 +19,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -28,7 +29,6 @@ import java.util.stream.Collectors;
 public class AnalyticsService {
 
     private static final int TOP_MERCHANTS  = 8;
-    private static final int TREND_MONTHS   = 12;
     private static final int FORECAST_MONTHS = 3;
 
     // Alert thresholds
@@ -160,6 +160,11 @@ public class AnalyticsService {
 
     // Behavioral alerts
 
+    // at least one: a few days are compared with a whole average month, which only ever hides an alert
+    private static double monthsIn(LocalDate from, LocalDate to) {
+        return Math.max(1, (ChronoUnit.DAYS.between(from, to) + 1) / 30.4375);
+    }
+
     private List<SpendAlert> buildAlerts(
         UUID userId, LocalDate from, LocalDate to, List<CategoryBreakdownItem> current
     ) {
@@ -176,13 +181,17 @@ public class AnalyticsService {
 
         if (histRows.isEmpty()) return List.of(); // not enough history
 
-        // Average monthly spend per category over the historical window
+        // Average monthly spend per category, over the part of the window the user has data for
+        LocalDate firstActivity = transactionRepository.findEarliestTransactionDate(userId).orElse(histFrom);
+        double histMonths = monthsIn(firstActivity.isAfter(histFrom) ? firstActivity : histFrom, histTo);
         Map<String, BigDecimal> historicalAvg = new HashMap<>();
         for (Object[] row : histRows) {
             TransactionCategory cat    = (TransactionCategory) row[0];
             BigDecimal          total  = toBD(row[1]);
-            historicalAvg.put(cat.name(), total.divide(BigDecimal.valueOf(3), 2, RoundingMode.HALF_UP));
+            historicalAvg.put(cat.name(), total.divide(BigDecimal.valueOf(histMonths), 2, RoundingMode.HALF_UP));
         }
+        // a six-month range is compared with six average months, not one
+        double currentMonths = monthsIn(from, to);
 
         List<SpendAlert> alerts = new ArrayList<>();
         for (CategoryBreakdownItem item : current) {
@@ -190,7 +199,7 @@ public class AnalyticsService {
             if (avg.compareTo(BigDecimal.ZERO) == 0) continue;
             if (item.getAmount().compareTo(SPIKE_MIN) < 0) continue;
 
-            double ratio = item.getAmount().doubleValue() / avg.doubleValue();
+            double ratio = item.getAmount().doubleValue() / (avg.doubleValue() * currentMonths);
             if (ratio < SPIKE_RATIO) continue;
 
             String severity = ratio >= HIGH_RATIO ? "HIGH" : "MEDIUM";
@@ -201,7 +210,7 @@ public class AnalyticsService {
                 .severity(severity)
                 .category(item.getCategory())
                 .categoryDisplayName(item.getDisplayName())
-                .message(String.format("%.0f%% above your 3-month average", changePct))
+                .message(String.format("%.0f%% above your recent monthly average", changePct))
                 .currentAmount(item.getAmount())
                 .averageAmount(avg)
                 .changePercent(changePct)
