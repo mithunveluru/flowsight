@@ -146,8 +146,7 @@
                 </configuration>
             </plugin>
 
-            <!-- Lombok + MapStruct must both be in annotation processor paths,
-                 with Lombok first so it processes before MapStruct sees the generated code -->
+            <!-- Lombok runs as an annotation processor -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
