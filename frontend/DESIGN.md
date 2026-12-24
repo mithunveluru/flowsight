@@ -29,7 +29,7 @@ Automatic accessibility checks cannot measure text over a gradient. `components/
 
 ## Graphics
 
-`FlowRibbons` (`components/graphics/flow-ribbons`) is the house graphic. `count` limits how often the bright pulses travel; pages inside the app use 2 so nothing moves forever next to someone's figures. The landing scenes (`components/landing/feature-art`, `product-preview`) are drawn in code, use made-up figures and say so. All art is `aria-hidden`: the copy beside it holds the facts.
+`FlowRibbons` (`components/graphics/flow-ribbons`) is the house graphic. `count` limits how often the bright pulses travel; pages inside the app use 2 so nothing moves forever next to someone's figures. The landing page shows real captures of the app with its sample data (`components/landing/shot`), made by `npm run screenshots`; retake them when a page changes. Decorative art is `aria-hidden`: the copy beside it holds the facts.
 
 ## Colour
 
